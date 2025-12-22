@@ -213,13 +213,13 @@ class SemanticScholarClient(BaseHTTPClient):
                 logger.warning("Paper missing paperId, skipping")
                 return None
 
-            title = item.get("title", "").strip()
-            abstract = item.get("abstract", "").strip()
+            title = (item.get("title") or "").strip()
+            abstract = (item.get("abstract") or "").strip()
 
-            # Handle missing abstract
-            if not abstract:
-                # Skip papers without abstracts as they're needed for embeddings
-                logger.debug(f"Skipping paper without abstract: {title}")
+            # Handle missing title or abstract
+            if not title or not abstract:
+                # Skip papers without title/abstract as they're needed
+                logger.debug(f"Skipping paper without title or abstract: {paper_id}")
                 return None
 
             year = item.get("year")

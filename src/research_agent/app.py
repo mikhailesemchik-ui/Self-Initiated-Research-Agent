@@ -37,7 +37,7 @@ async def search_papers(query: str, year_min: int, year_max: int, limit: int):
         try:
             arxiv_client = get_arxiv_client()
             arxiv_papers = await arxiv_client.search(
-                query=query, max_results=limit, start_year=year_min, end_year=year_max
+                query=query, max_results=limit, year_from=year_min, year_to=year_max
             )
             papers.extend(arxiv_papers)
         except Exception as e:
@@ -47,7 +47,7 @@ async def search_papers(query: str, year_min: int, year_max: int, limit: int):
         try:
             s2_client = get_s2_client()
             s2_papers = await s2_client.search(
-                query=query, limit=limit, year_min=year_min, year_max=year_max
+                query=query, max_results=limit, year_from=year_min, year_to=year_max
             )
             papers.extend(s2_papers)
         except Exception as e:
@@ -58,12 +58,26 @@ async def search_papers(query: str, year_min: int, year_max: int, limit: int):
 
         # Store in vector DB
         vector_store = get_vector_store()
+        metadatas = []
+        for p in papers:
+            metadata = {
+                "title": p.title,
+                "abstract": p.abstract,
+                "source": p.source,
+            }
+            # Only add non-None values to avoid Chroma errors
+            if p.year is not None:
+                metadata["year"] = p.year
+            if p.url is not None:
+                metadata["url"] = p.url
+            if p.citations is not None:
+                metadata["citations"] = p.citations
+            metadatas.append(metadata)
+
         vector_store.add_papers(
             [p.paper_id for p in papers],
             [p.abstract for p in papers],
-            [{"title": p.title, "abstract": p.abstract, "year": p.year,
-              "url": p.url, "citations": p.citations, "source": p.source}
-             for p in papers],
+            metadatas,
         )
 
         # Update state
