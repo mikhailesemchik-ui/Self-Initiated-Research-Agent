@@ -390,3 +390,192 @@ class TestPaperScorerScoredPaperModel:
             assert 0.0 <= paper.recency_score <= 1.0
             assert 0.0 <= paper.cite_score <= 1.0
             assert 0.0 <= paper.total_score <= 1.0
+
+
+class TestP04CitationWeightRedistribution:
+    """Test P0-4: Citation weight redistribution for missing citations."""
+
+    def test_arxiv_no_citations_weight_redistributed(self):
+        """Test P0-4: arXiv papers without citations have weight redistributed."""
+        scorer = PaperScorer()
+        paper = Paper(
+            paper_id="arxiv:2401.001",
+            title="arXiv Paper",
+            abstract="Test abstract about machine learning.",
+            year=2024,
+            citations=None,  # No citation data
+            source="arxiv",
+        )
+
+        # With high citation weight that should be redistributed
+        scored = scorer.score_papers(
+            [paper],
+            query="machine learning",
+            weight_rel=0.6,
+            weight_recency=0.2,
+            weight_cite=0.2,
+        )
+
+        # Total score should still be reasonable (not penalized for missing citations)
+        # Without redistribution, cite_score=0 would reduce total by 0.2
+        # With redistribution, the 0.2 weight goes to rel/recency
+        assert scored[0].total_score > 0.5
+
+    def test_s2_with_citations_no_redistribution(self):
+        """Test P0-4: S2 papers with citations don't have weight redistributed."""
+        scorer = PaperScorer()
+        paper = Paper(
+            paper_id="s2:abc123",
+            title="S2 Paper",
+            abstract="Test abstract about machine learning.",
+            year=2024,
+            citations=100,
+            source="s2",
+        )
+
+        scored = scorer.score_papers(
+            [paper],
+            query="machine learning",
+            weight_rel=0.6,
+            weight_recency=0.2,
+            weight_cite=0.2,
+        )
+
+        # Citation score should be > 0 (not redistributed)
+        assert scored[0].cite_score > 0
+
+    def test_mixed_papers_fair_ranking(self):
+        """Test P0-4: Mixed arXiv/S2 papers ranked fairly."""
+        scorer = PaperScorer()
+        arxiv_paper = Paper(
+            paper_id="arxiv:2401.001",
+            title="Machine Learning Survey",
+            abstract="Comprehensive survey of machine learning methods.",
+            year=2024,
+            citations=None,  # No citations
+            source="arxiv",
+        )
+        s2_paper = Paper(
+            paper_id="s2:abc123",
+            title="Machine Learning Survey",
+            abstract="Comprehensive survey of machine learning methods.",
+            year=2024,
+            citations=10,  # Low citations
+            source="s2",
+        )
+
+        scored = scorer.score_papers(
+            [arxiv_paper, s2_paper],
+            query="machine learning survey",
+            weight_rel=0.6,
+            weight_recency=0.2,
+            weight_cite=0.2,
+        )
+
+        # Both should have similar scores (arXiv not penalized)
+        scores = [p.total_score for p in scored]
+        # Difference should be small (less than 0.2)
+        assert abs(scores[0] - scores[1]) < 0.2
+
+
+class TestP18StableSortOrder:
+    """Test P1-8: Stable sort order with tie-breakers."""
+
+    def test_same_score_sorted_by_year(self):
+        """Test P1-8: Papers with same score sorted by year (newer first)."""
+        scorer = PaperScorer()
+        papers = [
+            Paper(
+                paper_id="p1",
+                title="Paper 2020",
+                abstract="Same abstract for testing.",
+                year=2020,
+                citations=100,
+                source="s2",
+            ),
+            Paper(
+                paper_id="p2",
+                title="Paper 2024",
+                abstract="Same abstract for testing.",
+                year=2024,
+                citations=100,
+                source="s2",
+            ),
+        ]
+
+        # Use only citation weight so relevance/recency don't differ
+        scored = scorer.score_papers(
+            papers,
+            query="test",
+            weight_rel=0.0,
+            weight_recency=0.0,
+            weight_cite=1.0,
+        )
+
+        # Both have same cite_score, should be sorted by year desc
+        assert scored[0].year == 2024
+        assert scored[1].year == 2020
+
+    def test_same_score_same_year_sorted_by_title(self):
+        """Test P1-8: Papers with same score and year sorted alphabetically."""
+        scorer = PaperScorer()
+        papers = [
+            Paper(
+                paper_id="p1",
+                title="Zebra Paper",
+                abstract="Test abstract.",
+                year=2024,
+                citations=100,
+                source="s2",
+            ),
+            Paper(
+                paper_id="p2",
+                title="Alpha Paper",
+                abstract="Test abstract.",
+                year=2024,
+                citations=100,
+                source="s2",
+            ),
+        ]
+
+        scored = scorer.score_papers(
+            papers,
+            query="test",
+            weight_rel=0.0,
+            weight_recency=0.0,
+            weight_cite=1.0,
+        )
+
+        # Both have same cite_score and year, should be sorted by title asc
+        assert scored[0].title == "Alpha Paper"
+        assert scored[1].title == "Zebra Paper"
+
+    def test_deterministic_ordering(self):
+        """Test P1-8: Same input produces same output order."""
+        scorer = PaperScorer()
+        papers = [
+            Paper(
+                paper_id=f"p{i}",
+                title=f"Paper {i}",
+                abstract="Test abstract.",
+                year=2024,
+                citations=100,
+                source="s2",
+            )
+            for i in range(5)
+        ]
+
+        # Run multiple times
+        results = []
+        for _ in range(3):
+            scored = scorer.score_papers(
+                papers.copy(),
+                query="test",
+                weight_rel=0.6,
+                weight_recency=0.2,
+                weight_cite=0.2,
+            )
+            results.append([p.paper_id for p in scored])
+
+        # All runs should produce same order
+        assert results[0] == results[1] == results[2]

@@ -55,10 +55,11 @@ def sample_clusters():
     ]
 
 
-@patch("subprocess.run")
-def test_export_to_pdf_calls_markdown_pdf(mock_run, sample_markdown_file):
-    """Test that export_to_pdf calls markdown-pdf command."""
-    mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+@patch("research_agent.features.export.pdf_exporter.MarkdownPdf")
+def test_export_to_pdf_uses_markdown_pdf_library(mock_pdf_class, sample_markdown_file):
+    """Test that export_to_pdf uses the markdown_pdf library."""
+    mock_pdf_instance = MagicMock()
+    mock_pdf_class.return_value = mock_pdf_instance
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "output.pdf"
@@ -66,18 +67,18 @@ def test_export_to_pdf_calls_markdown_pdf(mock_run, sample_markdown_file):
         try:
             export_to_pdf(sample_markdown_file, str(output_path))
 
-            mock_run.assert_called_once()
-            call_args = mock_run.call_args[0][0]
-            assert call_args[0] == "markdown-pdf"
-            assert str(output_path) in call_args
+            mock_pdf_class.assert_called_once_with(toc_level=3)
+            mock_pdf_instance.add_section.assert_called_once()
+            mock_pdf_instance.save.assert_called_once_with(str(output_path))
         finally:
             Path(sample_markdown_file).unlink(missing_ok=True)
 
 
-@patch("subprocess.run")
-def test_export_to_pdf_creates_parent_directories(mock_run, sample_markdown_file):
+@patch("research_agent.features.export.pdf_exporter.MarkdownPdf")
+def test_export_to_pdf_creates_parent_directories(mock_pdf_class, sample_markdown_file):
     """Test that export_to_pdf creates parent directories."""
-    mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+    mock_pdf_instance = MagicMock()
+    mock_pdf_class.return_value = mock_pdf_instance
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "reports" / "2024" / "output.pdf"
@@ -99,35 +100,14 @@ def test_export_to_pdf_raises_error_for_missing_markdown():
             export_to_pdf("nonexistent.md", str(output_path))
 
 
-@patch("subprocess.run")
-def test_export_to_pdf_raises_error_when_markdown_pdf_not_installed(
-    mock_run, sample_markdown_file
-):
-    """Test that export_to_pdf raises error when markdown-pdf is not installed."""
-    mock_run.side_effect = FileNotFoundError("markdown-pdf not found")
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        output_path = Path(tmpdir) / "output.pdf"
-
-        try:
-            with pytest.raises(RuntimeError) as exc_info:
-                export_to_pdf(sample_markdown_file, str(output_path))
-
-            assert "markdown-pdf is not installed" in str(exc_info.value)
-        finally:
-            Path(sample_markdown_file).unlink(missing_ok=True)
-
-
-@patch("subprocess.run")
+@patch("research_agent.features.export.pdf_exporter.MarkdownPdf")
 def test_export_to_pdf_raises_error_on_conversion_failure(
-    mock_run, sample_markdown_file
+    mock_pdf_class, sample_markdown_file
 ):
     """Test that export_to_pdf raises error on conversion failure."""
-    from subprocess import CalledProcessError
-
-    mock_run.side_effect = CalledProcessError(
-        returncode=1, cmd="markdown-pdf", stderr="Conversion failed"
-    )
+    mock_pdf_instance = MagicMock()
+    mock_pdf_instance.save.side_effect = Exception("PDF generation failed")
+    mock_pdf_class.return_value = mock_pdf_instance
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "output.pdf"
@@ -141,16 +121,13 @@ def test_export_to_pdf_raises_error_on_conversion_failure(
             Path(sample_markdown_file).unlink(missing_ok=True)
 
 
-@patch("subprocess.run")
-@patch(
-    "research_agent.features.export.pdf_exporter.export_synthesis_to_markdown"
-)
+@patch("research_agent.features.export.pdf_exporter.export_to_pdf")
+@patch("research_agent.features.export.pdf_exporter.export_synthesis_to_markdown")
 def test_export_synthesis_to_pdf_creates_temp_markdown(
-    mock_export_md, mock_run, sample_scored_papers, sample_clusters
+    mock_export_md, mock_export_pdf, sample_scored_papers, sample_clusters
 ):
     """Test that export_synthesis_to_pdf creates temporary markdown."""
-    mock_export_md.return_value = "/tmp/temp.md"
-    mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+    mock_export_pdf.return_value = "/tmp/output.pdf"
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "output.pdf"
@@ -165,15 +142,16 @@ def test_export_synthesis_to_pdf_creates_temp_markdown(
         )
 
         mock_export_md.assert_called_once()
-        mock_run.assert_called_once()
+        mock_export_pdf.assert_called_once()
 
 
-@patch("subprocess.run")
+@patch("research_agent.features.export.pdf_exporter.MarkdownPdf")
 def test_export_synthesis_to_pdf_returns_pdf_path(
-    mock_run, sample_scored_papers, sample_clusters
+    mock_pdf_class, sample_scored_papers, sample_clusters
 ):
     """Test that export_synthesis_to_pdf returns PDF path."""
-    mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+    mock_pdf_instance = MagicMock()
+    mock_pdf_class.return_value = mock_pdf_instance
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "output.pdf"
@@ -191,16 +169,14 @@ def test_export_synthesis_to_pdf_returns_pdf_path(
         assert result == str(output_path.absolute())
 
 
-@patch("subprocess.run")
+@patch("research_agent.features.export.pdf_exporter.MarkdownPdf")
 def test_export_synthesis_to_pdf_handles_errors(
-    mock_run, sample_scored_papers, sample_clusters
+    mock_pdf_class, sample_scored_papers, sample_clusters
 ):
     """Test that export_synthesis_to_pdf propagates errors."""
-    from subprocess import CalledProcessError
-
-    mock_run.side_effect = CalledProcessError(
-        returncode=1, cmd="markdown-pdf", stderr="Error"
-    )
+    mock_pdf_instance = MagicMock()
+    mock_pdf_instance.save.side_effect = Exception("PDF error")
+    mock_pdf_class.return_value = mock_pdf_instance
 
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "output.pdf"
@@ -216,3 +192,33 @@ def test_export_synthesis_to_pdf_handles_errors(
             )
 
         assert "PDF conversion failed" in str(exc_info.value)
+
+
+@patch("research_agent.features.export.pdf_exporter.MarkdownPdf")
+def test_export_synthesis_to_pdf_passes_params(
+    mock_pdf_class, sample_scored_papers, sample_clusters
+):
+    """Test that export_synthesis_to_pdf passes search/ranking params."""
+    mock_pdf_instance = MagicMock()
+    mock_pdf_class.return_value = mock_pdf_instance
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        output_path = Path(tmpdir) / "output.pdf"
+
+        result = export_synthesis_to_pdf(
+            scored_papers=sample_scored_papers,
+            clusters=sample_clusters,
+            query="test",
+            synthesis="# Synthesis",
+            gaps="# Gaps",
+            output_path=str(output_path),
+            year_min=2020,
+            year_max=2024,
+            weight_rel=0.6,
+            weight_recency=0.2,
+            weight_cite=0.2,
+        )
+
+        # PDF should be created successfully
+        assert result == str(output_path.absolute())
+        mock_pdf_instance.save.assert_called_once()

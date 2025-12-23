@@ -102,14 +102,47 @@ class PaperScorer:
             recency_score = self._calculate_recency(paper)
             cite_score = self._calculate_citation_score(paper)
 
+            # Handle missing citation data by renormalizing weights
+            # If paper has no citation data (common for arXiv), redistribute
+            # citation weight proportionally to rel/recency
+            effective_weight_rel = weight_rel
+            effective_weight_recency = weight_recency
+            effective_weight_cite = weight_cite
+            weights_redistributed = False
+
+            if paper.citations is None or (paper.source == "arxiv" and paper.citations == 0):
+                logger.debug(
+                    f"Paper {paper.paper_id} has no citation data, "
+                    f"redistributing citation weight ({weight_cite:.2f})"
+                )
+                # Redistribute citation weight proportionally to rel/recency
+                # If rel=0.6, recency=0.2, cite=0.2, and cite is unavailable,
+                # then rel becomes 0.6 + 0.2*(0.6/0.8) = 0.75,
+                # recency becomes 0.2 + 0.2*(0.2/0.8) = 0.25
+                rel_recency_sum = weight_rel + weight_recency
+                if rel_recency_sum > 0:
+                    effective_weight_rel = weight_rel + weight_cite * (weight_rel / rel_recency_sum)
+                    effective_weight_recency = weight_recency + weight_cite * (
+                        weight_recency / rel_recency_sum
+                    )
+                    effective_weight_cite = 0.0
+                    cite_score = 0.0  # Set to 0 since we're not using it
+                    weights_redistributed = True
+                else:
+                    # Edge case: both rel and recency are 0, cite is 1.0
+                    # Can't redistribute, so just use cite_score=0
+                    effective_weight_cite = 0.0
+                    cite_score = 0.0
+                    weights_redistributed = True
+
             # Calculate weighted total
             total_score = (
-                weight_rel * rel_score
-                + weight_recency * recency_score
-                + weight_cite * cite_score
+                effective_weight_rel * rel_score
+                + effective_weight_recency * recency_score
+                + effective_weight_cite * cite_score
             )
 
-            # Create ScoredPaper
+            # Create ScoredPaper (store original and effective weights)
             scored_paper = ScoredPaper(
                 **paper.model_dump(),
                 query=query,
@@ -117,14 +150,25 @@ class PaperScorer:
                 recency_score=recency_score,
                 cite_score=cite_score,
                 total_score=total_score,
-                weight_rel=weight_rel,
+                weight_rel=weight_rel,  # Store original weights
                 weight_recency=weight_recency,
                 weight_cite=weight_cite,
+                effective_weight_rel=effective_weight_rel,
+                effective_weight_recency=effective_weight_recency,
+                effective_weight_cite=effective_weight_cite,
+                weights_redistributed=weights_redistributed,
             )
             scored_papers.append(scored_paper)
 
-        # Sort by total_score descending
-        scored_papers.sort(key=lambda x: x.total_score, reverse=True)
+        # Sort by total_score descending with tie-breakers (P1-8 fix)
+        # Tie-break order: total_score desc, year desc, title asc
+        scored_papers.sort(
+            key=lambda x: (
+                -x.total_score,  # Primary: highest score first
+                -(x.year or 0),  # Secondary: most recent year first
+                x.title.lower(),  # Tertiary: alphabetical by title
+            )
+        )
 
         logger.info(
             f"Scored {len(scored_papers)} papers. "

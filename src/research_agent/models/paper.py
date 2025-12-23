@@ -71,13 +71,26 @@ class ScoredPaper(Paper):
         ..., ge=0.0, le=1.0, description="Weighted total score"
     )
     weight_rel: float = Field(
-        default=0.6, ge=0.0, le=1.0, description="Relevance weight"
+        default=0.6, ge=0.0, le=1.0, description="Relevance weight (original)"
     )
     weight_recency: float = Field(
-        default=0.2, ge=0.0, le=1.0, description="Recency weight"
+        default=0.2, ge=0.0, le=1.0, description="Recency weight (original)"
     )
     weight_cite: float = Field(
-        default=0.2, ge=0.0, le=1.0, description="Citation weight"
+        default=0.2, ge=0.0, le=1.0, description="Citation weight (original)"
+    )
+    # Effective weights after redistribution (when citation data unavailable)
+    effective_weight_rel: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Effective relevance weight used"
+    )
+    effective_weight_recency: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Effective recency weight used"
+    )
+    effective_weight_cite: Optional[float] = Field(
+        default=None, ge=0.0, le=1.0, description="Effective citation weight used"
+    )
+    weights_redistributed: bool = Field(
+        default=False, description="Whether weights were redistributed due to missing data"
     )
 
     @field_validator("weight_rel", "weight_recency", "weight_cite")

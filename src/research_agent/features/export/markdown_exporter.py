@@ -14,6 +14,11 @@ def export_synthesis_to_markdown(
     synthesis: str,
     gaps: str,
     output_path: str,
+    year_min: int = None,
+    year_max: int = None,
+    weight_rel: float = None,
+    weight_recency: float = None,
+    weight_cite: float = None,
 ) -> str:
     """
     Export synthesis report to markdown file.
@@ -25,6 +30,11 @@ def export_synthesis_to_markdown(
         synthesis: Synthesis markdown content
         gaps: Research gaps markdown content
         output_path: Path to save markdown file
+        year_min: Minimum year filter (P1-11 fix)
+        year_max: Maximum year filter (P1-11 fix)
+        weight_rel: Relevance weight used (P1-11 fix)
+        weight_recency: Recency weight used (P1-11 fix)
+        weight_cite: Citation weight used (P1-11 fix)
 
     Returns:
         Path to created markdown file
@@ -41,6 +51,18 @@ def export_synthesis_to_markdown(
         f.write(f"**Generated:** {_get_timestamp()}\n\n")
         f.write(f"**Papers Analyzed:** {len(scored_papers)}\n\n")
         f.write(f"**Clusters Found:** {len(clusters)}\n\n")
+
+        # P1-11 fix: Include search and ranking parameters
+        if year_min is not None or year_max is not None:
+            year_range = f"{year_min or 'any'} - {year_max or 'any'}"
+            f.write(f"**Year Range:** {year_range}\n\n")
+
+        if weight_rel is not None:
+            f.write(
+                f"**Ranking Weights:** Relevance: {weight_rel:.0%}, "
+                f"Recency: {weight_recency:.0%}, Citations: {weight_cite:.0%}\n\n"
+            )
+
         f.write("---\n\n")
 
         # Synthesis section

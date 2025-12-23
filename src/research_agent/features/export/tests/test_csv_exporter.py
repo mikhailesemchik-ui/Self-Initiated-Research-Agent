@@ -146,8 +146,14 @@ def test_export_scored_papers_to_csv_contains_score_headers(sample_scored_papers
         result = export_scored_papers_to_csv(sample_scored_papers, str(output_path))
 
         with open(result, "r", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            headers = reader.fieldnames
+            # Skip comment lines (P1-11 fix adds header comments)
+            lines = f.readlines()
+            data_lines = [line for line in lines if not line.startswith("#")]
+
+        # Parse the data portion
+        import io
+        reader = csv.DictReader(io.StringIO("".join(data_lines)))
+        headers = reader.fieldnames
 
         assert "rank" in headers
         assert "total_score" in headers
@@ -164,8 +170,14 @@ def test_export_scored_papers_to_csv_contains_scores(sample_scored_papers):
         result = export_scored_papers_to_csv(sample_scored_papers, str(output_path))
 
         with open(result, "r", encoding="utf-8") as f:
-            reader = csv.DictReader(f)
-            rows = list(reader)
+            # Skip comment lines (P1-11 fix adds header comments)
+            lines = f.readlines()
+            data_lines = [line for line in lines if not line.startswith("#")]
+
+        # Parse the data portion
+        import io
+        reader = csv.DictReader(io.StringIO("".join(data_lines)))
+        rows = list(reader)
 
         assert len(rows) == 2
         assert rows[0]["rank"] == "1"

@@ -110,6 +110,9 @@ class ChromaVectorStore:
             f"Total papers in store: {self.collection.count()}"
         )
 
+        # P2-14 fix: Prune if exceeding limit
+        self.prune_if_needed(max_embeddings=1000)
+
     def get_embedding(self, paper_id: str) -> Optional[np.ndarray]:
         """
         Get embedding for a specific paper.
@@ -240,6 +243,40 @@ class ChromaVectorStore:
             >>> print(f"Papers in store: {store.count()}")
         """
         return self.collection.count()
+
+    def prune_if_needed(self, max_embeddings: int = 1000) -> None:
+        """
+        Prune oldest embeddings if count exceeds limit.
+
+        P2-14 fix: Prevent unbounded growth of vector store.
+
+        Args:
+            max_embeddings: Maximum number of embeddings to keep
+
+        Example:
+            >>> store = ChromaVectorStore()
+            >>> store.prune_if_needed(max_embeddings=1000)
+        """
+        current_count = self.count()
+        if current_count <= max_embeddings:
+            return
+
+        # Get all paper IDs
+        all_docs = self.collection.get(limit=current_count)
+        paper_ids = all_docs.get("ids", [])
+
+        # Calculate how many to remove (keep max_embeddings, remove oldest)
+        # Since we don't have timestamps, remove from front (oldest added first)
+        num_to_remove = current_count - max_embeddings
+
+        if num_to_remove > 0 and paper_ids:
+            ids_to_remove = paper_ids[:num_to_remove]
+            logger.info(
+                f"Pruning {len(ids_to_remove)} old embeddings "
+                f"(current: {current_count}, max: {max_embeddings})"
+            )
+            self.collection.delete(ids=ids_to_remove)
+            logger.info(f"Pruned {len(ids_to_remove)} embeddings")
 
     def get_metadata(self, paper_id: str) -> Optional[Dict]:
         """

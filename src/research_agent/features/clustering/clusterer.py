@@ -22,13 +22,15 @@ def auto_select_k(
     """
     Automatically select optimal number of clusters using silhouette score.
 
+    P1-7 fix: Enforce min_k=2 to prevent single-cluster results.
+
     Args:
         embeddings: Paper embeddings matrix (n_papers, embedding_dim)
         min_k: Minimum number of clusters (default: 2)
         max_k: Maximum number of clusters (default: 10)
 
     Returns:
-        int: Optimal number of clusters
+        int: Optimal number of clusters (always >= 2)
 
     Raises:
         ValueError: If embeddings has fewer than min_k samples
@@ -40,45 +42,67 @@ def auto_select_k(
     """
     n_samples = len(embeddings)
 
+    # P1-7 fix: Force min_k to be at least 2
+    min_k = max(min_k, 2)
+
     if n_samples < min_k:
         raise ValueError(
             f"Need at least {min_k} samples for clustering, got {n_samples}"
         )
 
-    # Limit max_k to sqrt(n_samples) as heuristic
-    max_k_limit = min(max_k, int(np.sqrt(n_samples)))
+    # Limit max_k to sqrt(n_samples) as heuristic, but be less aggressive
+    # Use 2*sqrt(n) to allow more clusters for larger datasets
+    max_k_limit = min(max_k, max(min_k + 1, int(2 * np.sqrt(n_samples))))
 
     # Also ensure max_k < n_samples
     max_k_limit = min(max_k_limit, n_samples - 1)
 
+    # Enforce that max_k_limit >= min_k
     if max_k_limit < min_k:
         logger.warning(
-            f"max_k_limit ({max_k_limit}) < min_k ({min_k}), returning min_k"
+            f"max_k_limit ({max_k_limit}) < min_k ({min_k}), "
+            f"using min_k={min_k}"
         )
-        return min_k
+        max_k_limit = min_k
 
     best_k = min_k
     best_score = -1.0
 
     logger.info(f"Searching for optimal k in range [{min_k}, {max_k_limit}]")
 
+    # P1-8 fix: Use fixed random seed for reproducibility
     for k in range(min_k, max_k_limit + 1):
         kmeans = KMeans(n_clusters=k, random_state=42, n_init=10)
         labels = kmeans.fit_predict(embeddings)
 
         # Silhouette score requires at least 2 clusters and 2 samples
         if len(set(labels)) < 2:
+            logger.warning(f"k={k} produced fewer than 2 clusters, skipping")
             continue
 
-        score = silhouette_score(embeddings, labels)
-        logger.debug(f"k={k}, silhouette_score={score:.4f}")
+        try:
+            score = silhouette_score(embeddings, labels)
+            logger.debug(f"k={k}, silhouette_score={score:.4f}")
 
-        if score > best_score:
-            best_score = score
-            best_k = k
+            if score > best_score:
+                best_score = score
+                best_k = k
+        except Exception as e:
+            logger.warning(f"Failed to compute silhouette for k={k}: {e}")
+            continue
+
+    # Fallback: if all silhouette scores failed or were negative, use min_k
+    if best_score < 0:
+        logger.warning(
+            f"All silhouette scores were negative or failed, "
+            f"falling back to min_k={min_k}"
+        )
+        best_k = min_k
 
     logger.info(f"Selected k={best_k} with silhouette_score={best_score:.4f}")
-    return best_k
+
+    # Final sanity check: ensure result is at least min_k
+    return max(best_k, min_k)
 
 
 class PaperClusterer:
@@ -139,11 +163,15 @@ class PaperClusterer:
 
         logger.info(f"Clustering {len(paper_ids)} papers")
 
-        # Get embeddings for all papers
+        # P1-1 fix: Sort paper_ids for deterministic ordering
+        # This ensures same input always produces same output
+        sorted_paper_ids = sorted(paper_ids)
+
+        # Get embeddings for all papers (in sorted order)
         embeddings_list = []
         valid_paper_ids = []
 
-        for paper_id in paper_ids:
+        for paper_id in sorted_paper_ids:
             embedding = self.vector_store.get_embedding(paper_id)
             if embedding is not None:
                 embeddings_list.append(embedding)
@@ -200,6 +228,9 @@ class PaperClusterer:
                 query=query,
             )
             clusters.append(cluster)
+
+        # P1-1 fix: Sort clusters by label for deterministic output ordering
+        clusters.sort(key=lambda c: c.label)
 
         logger.info(
             f"Created {len(clusters)} clusters: "

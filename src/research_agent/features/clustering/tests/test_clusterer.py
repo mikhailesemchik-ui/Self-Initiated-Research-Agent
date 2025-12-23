@@ -248,3 +248,57 @@ class TestPaperClusterer:
 
         assert len(all_assigned_ids) == 10
         assert len(set(all_assigned_ids)) == 10  # No duplicates
+
+
+class TestP17AutoKMinClusters:
+    """Test P1-7: Auto-K always produces at least 2 clusters."""
+
+    def test_auto_select_k_always_at_least_2(self):
+        """Test P1-7: auto_select_k always returns k >= 2."""
+        # Even with data that might suggest 1 cluster
+        embeddings = np.random.rand(10, 384)
+
+        k = auto_select_k(embeddings, min_k=2, max_k=10)
+
+        # Must always be at least 2
+        assert k >= 2
+
+    def test_auto_select_k_min_k_enforced(self):
+        """Test P1-7: min_k is enforced even if passed as 1."""
+        embeddings = np.random.rand(10, 384)
+
+        # Even if caller passes min_k=1, should be forced to 2
+        k = auto_select_k(embeddings, min_k=1, max_k=10)
+
+        assert k >= 2
+
+    def test_auto_select_k_with_uniform_data(self):
+        """Test P1-7: Uniform data still gets at least 2 clusters."""
+        # Create very uniform embeddings (all similar)
+        base = np.random.rand(1, 384)
+        embeddings = np.tile(base, (10, 1)) + np.random.rand(10, 384) * 0.01
+
+        k = auto_select_k(embeddings, min_k=2, max_k=5)
+
+        # Even for uniform data, should return at least 2
+        assert k >= 2
+
+    def test_auto_select_k_with_30_samples(self):
+        """Test P1-7: With 30+ samples, k should be >= 2."""
+        embeddings = np.random.rand(30, 384)
+
+        k = auto_select_k(embeddings, min_k=2, max_k=10)
+
+        # Should select k >= 2
+        assert k >= 2
+
+    def test_auto_select_k_reproducible(self):
+        """Test P1-7: Results are reproducible due to fixed random_state."""
+        np.random.seed(42)
+        embeddings = np.random.rand(20, 384)
+
+        # Run multiple times
+        results = [auto_select_k(embeddings.copy(), min_k=2, max_k=5) for _ in range(3)]
+
+        # All should be the same
+        assert results[0] == results[1] == results[2]

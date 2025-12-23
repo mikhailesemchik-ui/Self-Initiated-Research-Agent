@@ -50,17 +50,31 @@ def analyze_citation_distribution(papers: List[ScoredPaper]) -> dict:
     """
     Analyze citation distribution.
 
+    P1-2 fix: Detect when citation data is unavailable.
+
     Args:
         papers: List of papers
 
     Returns:
-        dict: Citation statistics
+        dict: Citation statistics including availability flag
 
     Example:
         >>> papers = [highly_cited, low_cited, uncited]
         >>> dist = analyze_citation_distribution(papers)
         >>> print(dist['uncited_count'])
     """
+    # P1-2 fix: Check if citation data is actually available
+    # Citation data is unavailable when ALL papers have citations=None
+    # or when source is arXiv (which doesn't provide citation counts)
+    papers_with_citations = [p for p in papers if p.citations is not None]
+    papers_with_nonzero_citations = [p for p in papers if p.citations and p.citations > 0]
+    arxiv_only = all(p.source == "arxiv" for p in papers)
+
+    # Citation data is considered unavailable if:
+    # - All papers have None citations, OR
+    # - All papers are from arXiv (which doesn't provide citations)
+    citation_data_available = len(papers_with_citations) > 0 and not arxiv_only
+
     citations = [p.citations or 0 for p in papers]
 
     uncited_count = sum(1 for c in citations if c == 0)
@@ -73,6 +87,9 @@ def analyze_citation_distribution(papers: List[ScoredPaper]) -> dict:
         "high_cited_count": high_cited,
         "total_citations": sum(citations),
         "avg_citations": sum(citations) / len(citations) if citations else 0,
+        "citation_data_available": citation_data_available,
+        "arxiv_only": arxiv_only,
+        "papers_with_citations": len(papers_with_nonzero_citations),
     }
 
 
@@ -186,19 +203,34 @@ def find_research_gaps(papers: List[ScoredPaper], query: str) -> str:
     # Citation gaps
     md_lines.append("## Citation Analysis\n")
 
-    if citation_dist["uncited_count"] > len(papers) * 0.3:
-        md_lines.append(
-            f"**Gap Identified:** {citation_dist['uncited_count']} papers "
-            f"({citation_dist['uncited_count']/len(papers)*100:.1f}%) have no citations, "
-            "suggesting either very recent work or underexplored directions.\n\n"
-        )
+    # P1-2 fix: Check if citation data is available before analyzing
+    if not citation_dist.get("citation_data_available", True):
+        if citation_dist.get("arxiv_only", False):
+            md_lines.append(
+                "**ℹ️ Note:** Citation data is not available for this search. "
+                "All papers are from arXiv, which does not provide citation counts. "
+                "To include citation data, ensure Semantic Scholar results are also included.\n\n"
+            )
+        else:
+            md_lines.append(
+                "**ℹ️ Note:** Citation data is limited or unavailable for this search. "
+                "Citation-based analysis has been skipped.\n\n"
+            )
+    else:
+        # Only show citation gaps when data is actually available
+        if citation_dist["uncited_count"] > len(papers) * 0.3:
+            md_lines.append(
+                f"**Gap Identified:** {citation_dist['uncited_count']} papers "
+                f"({citation_dist['uncited_count']/len(papers)*100:.1f}%) have no citations, "
+                "suggesting either very recent work or underexplored directions.\n\n"
+            )
 
-    if citation_dist["high_cited_count"] == 0:
-        md_lines.append(
-            "**Gap Identified:** No highly-cited papers (100+ citations) found. "
-            "This may indicate an emerging or niche research area lacking "
-            "foundational landmark studies.\n\n"
-        )
+        if citation_dist["high_cited_count"] == 0:
+            md_lines.append(
+                "**Gap Identified:** No highly-cited papers (100+ citations) found. "
+                "This may indicate an emerging or niche research area lacking "
+                "foundational landmark studies.\n\n"
+            )
 
     # Underrepresented areas
     md_lines.append("## Underrepresented Research Areas\n")
@@ -227,7 +259,8 @@ def find_research_gaps(papers: List[ScoredPaper], query: str) -> str:
             "the challenges identified in earlier work?"
         )
 
-    if citation_dist["uncited_count"] > 0:
+    # P1-2 fix: Only ask citation questions if data is available
+    if citation_dist.get("citation_data_available", True) and citation_dist["uncited_count"] > 0:
         questions.append(
             "What novel approaches are being explored in the "
             "recent uncited papers that may not yet be mainstream?"
