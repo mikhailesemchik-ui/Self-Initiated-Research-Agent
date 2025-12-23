@@ -209,7 +209,8 @@ def find_research_gaps(papers: List[ScoredPaper], query: str) -> str:
             md_lines.append(
                 "**ℹ️ Note:** Citation data is not available for this search. "
                 "All papers are from arXiv, which does not provide citation counts. "
-                "To include citation data, ensure Semantic Scholar results are also included.\n\n"
+                "To include citation data, ensure OpenAlex or Semantic Scholar results "
+                "are also included.\n\n"
             )
         else:
             md_lines.append(

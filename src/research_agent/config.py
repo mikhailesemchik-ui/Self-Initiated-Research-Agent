@@ -41,6 +41,10 @@ class Settings(BaseSettings):
         default=None,
         description="Semantic Scholar API key (optional)",
     )
+    openalex_base: str = Field(
+        default="https://api.openalex.org/works",
+        description="OpenAlex API base URL (no API key required)",
+    )
 
     # Database
     database_path: Path = Field(

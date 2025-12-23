@@ -10,7 +10,7 @@ import gradio as gr
 import pandas as pd
 
 from .embeddings import get_vector_store
-from .external import get_arxiv_client, get_s2_client
+from .external import get_arxiv_client, get_openalex_client, get_s2_client
 from .features.agent import generate_clarifying_questions, refine_query
 from .features.clustering import get_clusterer
 from .features.export.csv_exporter import export_scored_papers_to_csv
@@ -48,6 +48,7 @@ wizard_state = {
     # P2-13 fix: Source availability tracking
     "source_status": {
         "arxiv": {"available": True, "last_check": None, "error": None},
+        "openalex": {"available": True, "last_check": None, "error": None},
         "s2": {"available": True, "last_check": None, "error": None},
     },
 }
@@ -523,8 +524,6 @@ def get_source_status_message() -> str:
     Returns:
         str: Status message markdown, empty if all sources available
     """
-    from datetime import datetime
-
     status = wizard_state["source_status"]
     messages = []
 
@@ -532,14 +531,26 @@ def get_source_status_message() -> str:
         check_time = status["arxiv"]["last_check"] or "unknown"
         messages.append(f"⚠️ arXiv unavailable (last check: {check_time})")
 
-    if not status["s2"]["available"]:
-        check_time = status["s2"]["last_check"] or "unknown"
-        error = status["s2"].get("error", "unknown error")
+    # OpenAlex is primary source for citations
+    openalex_available = status["openalex"]["available"]
+    s2_available = status["s2"]["available"]
+
+    if not openalex_available and not s2_available:
+        # Both citation sources unavailable
         messages.append(
-            f"⚠️ **Semantic Scholar unavailable**: {error}\n\n"
+            "⚠️ **Citation sources unavailable**: Both OpenAlex and Semantic Scholar failed.\n\n"
             "   → Citation data will not be available for this search.\n"
-            "   → To include citations, ensure S2 API is accessible or try again later."
+            "   → Results are from arXiv only."
         )
+    elif not openalex_available and s2_available:
+        # OpenAlex failed but S2 worked (fallback succeeded)
+        messages.append(
+            "ℹ️ **Using Semantic Scholar fallback**: OpenAlex was unavailable.\n"
+            "   → Citation data is from Semantic Scholar."
+        )
+    elif openalex_available:
+        # OpenAlex worked - good, this is the primary source
+        pass
 
     if messages:
         return "\n\n".join(messages)
@@ -595,59 +606,109 @@ async def search_papers_wizard(
                 "error": str(e),
             }
 
-        # Fetch from S2
-        # S2 supports year filtering, but we still fetch 2x to ensure we have
-        # enough papers after deduplication
+        # Fetch from OpenAlex (primary) with S2 fallback
+        # OpenAlex is free, no API key required, and provides citation data
+        citation_papers = []
+        openalex_succeeded = False
+
+        # Try OpenAlex first (primary source)
         try:
-            s2_client = get_s2_client()
-            s2_papers = await s2_client.search(
+            openalex_client = get_openalex_client()
+            openalex_papers = await openalex_client.search(
                 query=query,
                 max_results=limit * 2,  # Fetch 2x to allow for dedup
                 year_from=year_min,
                 year_to=year_max,
             )
-            raw_papers.extend(s2_papers)
-            logger.info(f"Found {len(s2_papers)} papers from Semantic Scholar (before dedup)")
 
-            # Bug 1 fix: Check S2 availability status AFTER search
-            # The S2 client returns [] for both "no results" and "API unavailable"
-            # We need to check the client's internal availability status
-            s2_available = s2_client._is_available
-            if s2_available is False:
-                # S2 was unavailable - show warning and update status
-                gr.Warning(
-                    "⚠️ Semantic Scholar API unavailable. "
-                    "Results are from arXiv only (no citation data)."
-                )
-                wizard_state["source_status"]["s2"] = {
+            openalex_available = openalex_client._is_available
+            if openalex_available and len(openalex_papers) > 0:
+                citation_papers = openalex_papers
+                openalex_succeeded = True
+                wizard_state["source_status"]["openalex"] = {
+                    "available": True,
+                    "last_check": now,
+                    "error": None,
+                }
+                logger.info(f"Found {len(openalex_papers)} papers from OpenAlex")
+            elif openalex_available is False:
+                wizard_state["source_status"]["openalex"] = {
                     "available": False,
                     "last_check": now,
-                    "error": "API unavailable or rate limited",
+                    "error": "API unavailable",
                 }
-            elif len(s2_papers) == 0:
-                # S2 available but no results - could be query-specific
-                wizard_state["source_status"]["s2"] = {
+                logger.warning("OpenAlex API unavailable, trying S2 fallback")
+            else:
+                # Available but no results
+                wizard_state["source_status"]["openalex"] = {
                     "available": True,
                     "last_check": now,
                     "error": None,
                     "note": "No matching papers found",
                 }
-            else:
-                # S2 available and returned results
-                wizard_state["source_status"]["s2"] = {
-                    "available": True,
-                    "last_check": now,
-                    "error": None,
-                }
         except Exception as e:
-            logger.error(f"S2 search failed: {e}")
-            gr.Warning(f"⚠️ Semantic Scholar search failed: {str(e)}")
-            # P2-13 fix: Update source status
-            wizard_state["source_status"]["s2"] = {
+            logger.error(f"OpenAlex search failed: {e}")
+            wizard_state["source_status"]["openalex"] = {
                 "available": False,
                 "last_check": now,
                 "error": str(e),
             }
+
+        # Try S2 as fallback if OpenAlex didn't return results
+        if not openalex_succeeded:
+            try:
+                s2_client = get_s2_client()
+                s2_papers = await s2_client.search(
+                    query=query,
+                    max_results=limit * 2,
+                    year_from=year_min,
+                    year_to=year_max,
+                )
+
+                s2_available = s2_client._is_available
+                if s2_available and len(s2_papers) > 0:
+                    citation_papers = s2_papers
+                    wizard_state["source_status"]["s2"] = {
+                        "available": True,
+                        "last_check": now,
+                        "error": None,
+                    }
+                    logger.info(f"Found {len(s2_papers)} papers from S2 (fallback)")
+                elif s2_available is False:
+                    gr.Warning(
+                        "⚠️ Both OpenAlex and Semantic Scholar unavailable. "
+                        "Results are from arXiv only (no citation data)."
+                    )
+                    wizard_state["source_status"]["s2"] = {
+                        "available": False,
+                        "last_check": now,
+                        "error": "API unavailable or rate limited",
+                    }
+                else:
+                    wizard_state["source_status"]["s2"] = {
+                        "available": True,
+                        "last_check": now,
+                        "error": None,
+                        "note": "No matching papers found",
+                    }
+            except Exception as e:
+                logger.error(f"S2 fallback failed: {e}")
+                wizard_state["source_status"]["s2"] = {
+                    "available": False,
+                    "last_check": now,
+                    "error": str(e),
+                }
+        else:
+            # OpenAlex succeeded, mark S2 as not tried
+            wizard_state["source_status"]["s2"] = {
+                "available": True,  # Assume available (not tried)
+                "last_check": None,
+                "error": None,
+                "note": "Not used (OpenAlex succeeded)",
+            }
+
+        # Add citation papers to raw_papers
+        raw_papers.extend(citation_papers)
 
         if not raw_papers:
             gr.Warning("⚠️ No papers found. Try different keywords or expand year range.")
@@ -740,15 +801,22 @@ async def search_papers_wizard(
             ]
         )
 
-        # Bug 1 fix: Count papers by source for transparency
+        # Count papers by source for transparency
         arxiv_count = sum(1 for p in papers if p.source == "arxiv")
+        openalex_count = sum(1 for p in papers if p.source == "openalex")
         s2_count = sum(1 for p in papers if p.source == "s2")
 
-        source_breakdown = f"Sources: {arxiv_count} arXiv"
+        source_parts = [f"{arxiv_count} arXiv"]
+        if openalex_count > 0:
+            source_parts.append(f"{openalex_count} OpenAlex")
         if s2_count > 0:
-            source_breakdown += f", {s2_count} Semantic Scholar"
-        else:
-            source_breakdown += " (Semantic Scholar: 0 - see status below)"
+            source_parts.append(f"{s2_count} Semantic Scholar")
+
+        citation_count = openalex_count + s2_count
+        if citation_count == 0:
+            source_parts.append("(no citation sources - see status)")
+
+        source_breakdown = "Sources: " + ", ".join(source_parts)
 
         gr.Info(f"✅ Found {len(papers)} papers! ({source_breakdown})")
 

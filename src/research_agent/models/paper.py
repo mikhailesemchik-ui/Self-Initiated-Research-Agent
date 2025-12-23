@@ -11,7 +11,7 @@ class Paper(BaseModel):
     """
     Paper model matching database schema.
 
-    Represents a research paper from arXiv or Semantic Scholar.
+    Represents a research paper from arXiv, OpenAlex, or Semantic Scholar.
     """
 
     model_config = ConfigDict(
@@ -20,7 +20,7 @@ class Paper(BaseModel):
         populate_by_name=True,
     )
 
-    paper_id: str = Field(..., description="arXiv ID or S2 paperId")
+    paper_id: str = Field(..., description="arXiv ID, OpenAlex ID, or S2 paperId")
     title: str = Field(..., min_length=1, max_length=500, description="Paper title")
     abstract: str = Field(..., min_length=1, description="Paper abstract")
     year: Optional[int] = Field(
@@ -28,7 +28,7 @@ class Paper(BaseModel):
     )
     url: Optional[str] = Field(None, description="Paper URL")
     citations: Optional[int] = Field(None, ge=0, description="Citation count")
-    source: Literal["arxiv", "s2"] = Field(..., description="Data source")
+    source: Literal["arxiv", "openalex", "s2"] = Field(..., description="Data source")
     created_at: datetime = Field(
         default_factory=datetime.now,
         description="Record creation timestamp",
