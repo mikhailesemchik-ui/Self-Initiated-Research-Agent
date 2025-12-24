@@ -14,12 +14,14 @@ dependencies = [
     "fastapi>=0.125.0",
     "gradio>=6.1.0",
     "httpx>=0.28.1",
+    "markdown>=3.10",
     "markdown-pdf>=1.10",
     "pydantic>=2.12.4",
     "pydantic-settings>=2.12.0",
     "python-multipart>=0.0.21",
     "scikit-learn>=1.8.0",
     "sentence-transformers>=5.2.0",
+    "starsessions>=2.2.1",
     "uvicorn[standard]>=0.38.0",
 ]
 

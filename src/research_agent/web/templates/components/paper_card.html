@@ -1,0 +1,22 @@
+{# Single paper card component #}
+<div class="bg-gray-800/50 dark:bg-gray-900/60 p-4 rounded-lg border border-gray-700 flex flex-col hover:border-blue-500/50 transition-colors">
+    <h4 class="font-bold text-white truncate mb-2" title="{{ paper.title }}">{{ paper.title }}</h4>
+    <p class="text-sm text-gray-400 mb-1">
+        {{ paper.year }}
+        {% if paper.citations and paper.citations > 0 %}
+        <span class="text-blue-300">| {{ paper.citations }} citations</span>
+        {% endif %}
+        <span class="text-gray-500">| {{ paper.source }}</span>
+    </p>
+    <p class="text-sm text-gray-300 line-clamp-3 flex-grow">{{ paper.abstract[:300] }}{% if paper.abstract|length > 300 %}...{% endif %}</p>
+    <div class="mt-4 flex gap-2">
+        {% if paper.url %}
+        <a href="{{ paper.url }}"
+           target="_blank"
+           rel="noopener noreferrer"
+           class="flex-1 text-center bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium py-1.5 px-4 rounded-md transition-colors">
+            View
+        </a>
+        {% endif %}
+    </div>
+</div>

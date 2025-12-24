@@ -1,0 +1,50 @@
+{# Ranked papers table component #}
+<div class="mt-6">
+    <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-white">Ranked Papers</h3>
+        <span class="text-sm text-purple-300 bg-purple-900/30 px-3 py-1 rounded-full border border-purple-500/30">
+            Top {{ scored_papers|length }} Papers
+        </span>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="text-xs text-gray-400 uppercase bg-gray-800/50">
+                <tr>
+                    <th class="px-4 py-3">Rank</th>
+                    <th class="px-4 py-3">Title</th>
+                    <th class="px-4 py-3">Total Score</th>
+                    <th class="px-4 py-3">Relevance</th>
+                    <th class="px-4 py-3">Recency</th>
+                    <th class="px-4 py-3">Citations</th>
+                    <th class="px-4 py-3">Year</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for paper in scored_papers %}
+                <tr class="border-b border-gray-700 hover:bg-gray-800/30">
+                    <td class="px-4 py-3 font-medium text-white">{{ loop.index }}</td>
+                    <td class="px-4 py-3 text-gray-300 max-w-md truncate" title="{{ paper.title }}">
+                        {% if paper.url %}
+                        <a href="{{ paper.url }}" target="_blank" class="hover:text-blue-400 transition-colors">
+                            {{ paper.title[:60] }}{% if paper.title|length > 60 %}...{% endif %}
+                        </a>
+                        {% else %}
+                        {{ paper.title[:60] }}{% if paper.title|length > 60 %}...{% endif %}
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 text-xs font-medium bg-purple-900/30 text-purple-300 rounded">
+                            {{ "%.2f"|format(paper.total_score) }}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 text-gray-400">{{ "%.2f"|format(paper.rel_score) }}</td>
+                    <td class="px-4 py-3 text-gray-400">{{ "%.2f"|format(paper.recency_score) }}</td>
+                    <td class="px-4 py-3 text-gray-400">{{ "%.2f"|format(paper.cite_score) }}</td>
+                    <td class="px-4 py-3 text-gray-400">{{ paper.year }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>

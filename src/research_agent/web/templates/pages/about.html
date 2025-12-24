@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}About - Research Agent{% endblock %}
+
+{% block content %}
+<div class="bg-gray-800/20 dark:bg-gray-900/40 p-6 sm:p-8 rounded-2xl border border-gray-500/20 glow-border">
+    <h2 class="text-xl sm:text-2xl font-semibold mb-6 text-white">About Research Agent</h2>
+
+    <div class="prose prose-invert max-w-none text-gray-300">
+        <p class="text-lg leading-relaxed mb-6">
+            Research Agent is an advanced AI-powered tool designed to streamline the academic research process.
+            By leveraging state-of-the-art language models, it helps researchers discover, organize, and
+            synthesize vast amounts of scientific literature with unprecedented efficiency.
+        </p>
+
+        <!-- Feature Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+            <div class="bg-gray-900/50 p-6 rounded-xl border border-blue-500/30">
+                <div class="flex items-center mb-4">
+                    <span class="material-icons text-blue-400 mr-3">search</span>
+                    <h3 class="text-lg font-semibold text-white m-0">Intelligent Discovery</h3>
+                </div>
+                <p class="text-sm text-gray-400 m-0">
+                    Go beyond keyword matching. Our semantic search engine understands the context of your
+                    queries to find the most relevant papers, even if they use different terminology.
+                </p>
+            </div>
+
+            <div class="bg-gray-900/50 p-6 rounded-xl border border-purple-500/30">
+                <div class="flex items-center mb-4">
+                    <span class="material-icons text-purple-400 mr-3">analytics</span>
+                    <h3 class="text-lg font-semibold text-white m-0">Automated Ranking</h3>
+                </div>
+                <p class="text-sm text-gray-400 m-0">
+                    Identify seminal works instantly. Papers are ranked not just by citation count,
+                    but by their relevance to your specific research question and recency.
+                </p>
+            </div>
+
+            <div class="bg-gray-900/50 p-6 rounded-xl border border-green-500/30">
+                <div class="flex items-center mb-4">
+                    <span class="material-icons text-green-400 mr-3">hub</span>
+                    <h3 class="text-lg font-semibold text-white m-0">Smart Clustering</h3>
+                </div>
+                <p class="text-sm text-gray-400 m-0">
+                    Visualize the research landscape. We group similar papers together, helping you identify
+                    research trends, schools of thought, and potential gaps in the literature.
+                </p>
+            </div>
+
+            <div class="bg-gray-900/50 p-6 rounded-xl border border-pink-500/30">
+                <div class="flex items-center mb-4">
+                    <span class="material-icons text-pink-400 mr-3">auto_awesome</span>
+                    <h3 class="text-lg font-semibold text-white m-0">AI Synthesis</h3>
+                </div>
+                <p class="text-sm text-gray-400 m-0">
+                    Get the big picture fast. Our agent reads the papers for you, generating concise
+                    summaries and comparative analyses to accelerate your literature review.
+                </p>
+            </div>
+        </div>
+
+        <!-- Mission Statement -->
+        <div class="mt-12 border-t border-gray-700/50 pt-8">
+            <h3 class="text-xl font-semibold text-white mb-4">Our Mission</h3>
+            <p class="text-gray-400 mb-4">
+                We believe that the pace of scientific discovery shouldn't be limited by the time it takes
+                to find and read papers. Our mission is to empower researchers with tools that amplify
+                their cognitive abilities, allowing them to focus on innovation rather than information retrieval.
+            </p>
+        </div>
+
+        <!-- Data Sources -->
+        <div class="mt-8">
+            <h3 class="text-xl font-semibold text-white mb-4">Data Sources</h3>
+            <div class="flex flex-wrap gap-4">
+                <div class="flex items-center gap-2 px-4 py-2 bg-gray-800/50 rounded-lg border border-gray-700">
+                    <span class="text-orange-400 font-bold">arXiv</span>
+                    <span class="text-gray-400">Paper Discovery</span>
+                </div>
+                <div class="flex items-center gap-2 px-4 py-2 bg-gray-800/50 rounded-lg border border-gray-700">
+                    <span class="text-green-400 font-bold">OpenAlex</span>
+                    <span class="text-gray-400">Citations (Primary)</span>
+                </div>
+                <div class="flex items-center gap-2 px-4 py-2 bg-gray-800/50 rounded-lg border border-gray-700">
+                    <span class="text-blue-400 font-bold">Semantic Scholar</span>
+                    <span class="text-gray-400">Citations (Fallback)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Links -->
+        <div class="flex items-center gap-6 mt-8">
+            <a href="https://github.com/mikhailesemchik-ui/Self-Initiated-Research-Agent"
+               target="_blank"
+               class="flex items-center text-blue-400 hover:text-blue-300 transition-colors">
+                <span class="material-icons text-sm mr-1">code</span>
+                View Source Code
+            </a>
+        </div>
+
+        <!-- Version Info -->
+        <div class="mt-12 bg-blue-900/20 p-6 rounded-lg border border-blue-500/20">
+            <h4 class="text-lg font-semibold text-blue-200 mb-2">Version Information</h4>
+            <ul class="text-sm text-blue-300 space-y-1 list-none p-0 m-0">
+                <li><strong>Current Version:</strong> v1.0.0</li>
+                <li><strong>Last Updated:</strong> December 2024</li>
+                <li><strong>Backend:</strong> Python / FastAPI / Chroma</li>
+                <li><strong>Frontend:</strong> HTMX / Tailwind CSS</li>
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

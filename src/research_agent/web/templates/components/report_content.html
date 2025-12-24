@@ -1,0 +1,23 @@
+{# Report content component - displays synthesis and gaps #}
+
+<!-- Synthesis Section -->
+<div class="mb-8">
+    <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+        <span class="material-icons text-purple-400">summarize</span>
+        Research Synthesis
+    </h3>
+    <div class="bg-gray-900/50 p-6 rounded-xl border border-gray-700 prose prose-invert prose-headings:text-white prose-p:text-gray-300 prose-li:text-gray-300 prose-a:text-blue-400 prose-strong:text-white max-w-none">
+        {{ synthesis|markdown|safe }}
+    </div>
+</div>
+
+<!-- Research Gaps Section -->
+<div>
+    <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+        <span class="material-icons text-teal-400">explore</span>
+        Research Gaps & Opportunities
+    </h3>
+    <div class="bg-gray-900/50 p-6 rounded-xl border border-gray-700 prose prose-invert prose-headings:text-white prose-p:text-gray-300 prose-li:text-gray-300 prose-a:text-blue-400 prose-strong:text-white max-w-none">
+        {{ gaps|markdown|safe }}
+    </div>
+</div>

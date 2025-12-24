@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Clarify - Research Agent{% endblock %}
+
+{% block content %}
+<div class="bg-gray-800/20 dark:bg-gray-900/40 p-6 sm:p-8 rounded-2xl border border-gray-500/20 glow-border">
+    <h2 class="text-xl sm:text-2xl font-semibold mb-6 text-white">Review & Refine</h2>
+
+    <!-- Status Banner -->
+    <div class="mb-6">
+        {% if state.scored_papers %}
+        <div class="flex items-center gap-3 p-3 bg-green-900/30 border border-green-500/50 rounded-lg">
+            <span class="material-icons text-green-400">check_circle</span>
+            <p class="text-gray-300">{{ state.scored_papers|length }} ranked papers available for refinement.</p>
+        </div>
+        {% else %}
+        <div class="flex items-center gap-3 p-3 bg-yellow-900/30 border border-yellow-500/50 rounded-lg">
+            <span class="material-icons text-yellow-400">warning</span>
+            <p class="text-gray-300">No ranked papers. Please <a href="/rank-cluster" class="text-blue-400 underline">rank papers first</a>.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Load Questions Button -->
+    <button hx-get="/htmx/questions"
+            hx-target="#questions-container"
+            hx-indicator="#questions-loading"
+            hx-swap="innerHTML"
+            class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20 mb-6"
+            {% if not state.scored_papers %}disabled{% endif %}>
+        <span class="material-icons">help_outline</span>
+        <span>Load Clarifying Questions</span>
+        <span id="questions-loading" class="htmx-indicator material-icons animate-spin">sync</span>
+    </button>
+
+    <!-- Questions Container -->
+    <div id="questions-container">
+        {% if state.clarifying_questions %}
+        {% set questions = state.clarifying_questions %}
+        {% set selected_answers = state.selected_answers %}
+        {% include "components/questions.html" %}
+        {% endif %}
+    </div>
+
+    <!-- Skip to Report -->
+    <div class="mt-8 pt-6 border-t border-gray-700">
+        <a href="/report"
+           class="flex items-center justify-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+            <span class="material-icons">skip_next</span>
+            Skip to Report
+        </a>
+    </div>
+</div>
+{% endblock %}

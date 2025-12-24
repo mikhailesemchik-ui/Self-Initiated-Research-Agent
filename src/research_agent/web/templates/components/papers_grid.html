@@ -1,0 +1,31 @@
+{# Papers grid component - displays search results #}
+
+{% include "components/status_banner.html" %}
+
+<div class="mt-6">
+    <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-white">Papers Found</h3>
+        {% if total_count is defined %}
+        <span class="text-sm text-blue-300 bg-blue-900/30 px-3 py-1 rounded-full border border-blue-500/30">
+            Total: {{ total_count }} Papers
+        </span>
+        {% elif papers %}
+        <span class="text-sm text-blue-300 bg-blue-900/30 px-3 py-1 rounded-full border border-blue-500/30">
+            Total: {{ papers|length }} Papers
+        </span>
+        {% endif %}
+    </div>
+
+    {% if papers %}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for paper in papers %}
+        {% include "components/paper_card.html" %}
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-12 text-gray-400">
+        <span class="material-icons text-4xl mb-2">search_off</span>
+        <p>No papers found. Try a different query.</p>
+    </div>
+    {% endif %}
+</div>

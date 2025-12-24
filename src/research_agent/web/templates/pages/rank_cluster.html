@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Rank & Cluster - Research Agent{% endblock %}
+
+{% block content %}
+<div class="bg-gray-800/20 dark:bg-gray-900/40 p-6 sm:p-8 rounded-2xl border border-gray-500/20 glow-border">
+    <h2 class="text-xl sm:text-2xl font-semibold mb-6 text-white">Rank & Cluster Papers</h2>
+
+    <!-- Status Banner -->
+    <div class="mb-6">
+        {% if state.papers %}
+        <div class="flex items-center gap-3 p-3 bg-green-900/30 border border-green-500/50 rounded-lg">
+            <span class="material-icons text-green-400">check_circle</span>
+            <p class="text-gray-300">{{ state.papers|length }} papers loaded from search. Ready for ranking.</p>
+        </div>
+        {% else %}
+        <div class="flex items-center gap-3 p-3 bg-yellow-900/30 border border-yellow-500/50 rounded-lg">
+            <span class="material-icons text-yellow-400">warning</span>
+            <p class="text-gray-300">No papers loaded. Please <a href="/search" class="text-blue-400 underline">search first</a>.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Ranking Section -->
+    <div class="mb-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
+        <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+            <span class="material-icons text-purple-400">sort</span>
+            Ranking Weights
+        </h3>
+
+        <form hx-post="/htmx/rank"
+              hx-target="#ranked-papers-container"
+              hx-indicator="#rank-loading"
+              hx-swap="innerHTML">
+
+            <!-- Weight Sliders -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                <!-- Relevance Weight -->
+                <div>
+                    <label class="block text-sm font-medium text-blue-300 mb-2">
+                        Relevance: <span id="weight_rel_value">{{ (state.weight_rel * 100)|int }}%</span>
+                    </label>
+                    <input type="range"
+                           name="weight_rel"
+                           id="weight_rel"
+                           min="0"
+                           max="1"
+                           step="0.1"
+                           value="{{ state.weight_rel }}"
+                           class="w-full"
+                           oninput="document.getElementById('weight_rel_value').textContent = Math.round(this.value * 100) + '%'"/>
+                    <p class="text-xs text-gray-400 mt-1">How well papers match your query</p>
+                </div>
+
+                <!-- Recency Weight -->
+                <div>
+                    <label class="block text-sm font-medium text-blue-300 mb-2">
+                        Recency: <span id="weight_recency_value">{{ (state.weight_recency * 100)|int }}%</span>
+                    </label>
+                    <input type="range"
+                           name="weight_recency"
+                           id="weight_recency"
+                           min="0"
+                           max="1"
+                           step="0.1"
+                           value="{{ state.weight_recency }}"
+                           class="w-full"
+                           oninput="document.getElementById('weight_recency_value').textContent = Math.round(this.value * 100) + '%'"/>
+                    <p class="text-xs text-gray-400 mt-1">Prefer newer publications</p>
+                </div>
+
+                <!-- Citation Weight -->
+                <div>
+                    <label class="block text-sm font-medium text-blue-300 mb-2">
+                        Citations: <span id="weight_cite_value">{{ (state.weight_cite * 100)|int }}%</span>
+                    </label>
+                    <input type="range"
+                           name="weight_cite"
+                           id="weight_cite"
+                           min="0"
+                           max="1"
+                           step="0.1"
+                           value="{{ state.weight_cite }}"
+                           class="w-full"
+                           oninput="document.getElementById('weight_cite_value').textContent = Math.round(this.value * 100) + '%'"/>
+                    <p class="text-xs text-gray-400 mt-1">Prefer highly-cited papers</p>
+                </div>
+            </div>
+
+            <!-- Presets -->
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-400 mb-2">Quick Presets</label>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button"
+                            onclick="setPreset(0.6, 0.2, 0.2)"
+                            class="px-4 py-2 bg-purple-900/30 hover:bg-purple-900/50 text-purple-300 rounded-lg border border-purple-500/30 text-sm transition-colors">
+                        Balanced
+                    </button>
+                    <button type="button"
+                            onclick="setPreset(0.4, 0.5, 0.1)"
+                            class="px-4 py-2 bg-blue-900/30 hover:bg-blue-900/50 text-blue-300 rounded-lg border border-blue-500/30 text-sm transition-colors">
+                        Freshness
+                    </button>
+                    <button type="button"
+                            onclick="setPreset(0.3, 0.2, 0.5)"
+                            class="px-4 py-2 bg-green-900/30 hover:bg-green-900/50 text-green-300 rounded-lg border border-green-500/30 text-sm transition-colors">
+                        Academic
+                    </button>
+                    <button type="button"
+                            onclick="setPreset(0.5, 0.3, 0.2)"
+                            class="px-4 py-2 bg-teal-900/30 hover:bg-teal-900/50 text-teal-300 rounded-lg border border-teal-500/30 text-sm transition-colors">
+                        Exploratory
+                    </button>
+                </div>
+            </div>
+
+            <!-- Top-K -->
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-blue-300 mb-2" for="top_k">Top K Papers</label>
+                <input type="number"
+                       name="top_k"
+                       id="top_k"
+                       min="5"
+                       max="100"
+                       value="{{ state.top_k }}"
+                       class="w-32 px-3 py-2 bg-gray-800/50 border border-blue-500/50 rounded-lg text-white focus:ring-2 focus:ring-blue-500"/>
+                <p class="text-xs text-gray-400 mt-1">Number of top papers to keep after ranking</p>
+            </div>
+
+            <!-- Rank Button -->
+            <button type="submit"
+                    class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20"
+                    {% if not state.papers %}disabled{% endif %}>
+                <span class="material-icons">analytics</span>
+                <span>Rank Papers</span>
+                <span id="rank-loading" class="htmx-indicator material-icons animate-spin">sync</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Ranked Papers Container -->
+    <div id="ranked-papers-container">
+        {% if state.scored_papers %}
+        {% set scored_papers = state.scored_papers %}
+        {% include "components/ranked_papers.html" %}
+        {% endif %}
+    </div>
+
+    <!-- Clustering Section -->
+    <div class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
+        <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+            <span class="material-icons text-teal-400">hub</span>
+            Clustering
+        </h3>
+
+        <form hx-post="/htmx/cluster"
+              hx-target="#clusters-container"
+              hx-indicator="#cluster-loading"
+              hx-swap="innerHTML">
+
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-blue-300 mb-2" for="n_clusters">Number of Clusters</label>
+                <input type="number"
+                       name="n_clusters"
+                       id="n_clusters"
+                       min="0"
+                       max="20"
+                       value="0"
+                       class="w-32 px-3 py-2 bg-gray-800/50 border border-blue-500/50 rounded-lg text-white focus:ring-2 focus:ring-blue-500"/>
+                <p class="text-xs text-gray-400 mt-1">Set to 0 for automatic detection</p>
+            </div>
+
+            <button type="submit"
+                    class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20"
+                    {% if not state.scored_papers %}disabled{% endif %}>
+                <span class="material-icons">auto_awesome</span>
+                <span>Cluster Papers</span>
+                <span id="cluster-loading" class="htmx-indicator material-icons animate-spin">sync</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- Clusters Container -->
+    <div id="clusters-container" class="mt-8">
+        {% if state.clusters %}
+        {% set clusters = state.clusters %}
+        {% include "components/clusters_grid.html" %}
+        {% endif %}
+    </div>
+</div>
+
+<script>
+function setPreset(rel, recency, cite) {
+    document.getElementById('weight_rel').value = rel;
+    document.getElementById('weight_recency').value = recency;
+    document.getElementById('weight_cite').value = cite;
+    document.getElementById('weight_rel_value').textContent = Math.round(rel * 100) + '%';
+    document.getElementById('weight_recency_value').textContent = Math.round(recency * 100) + '%';
+    document.getElementById('weight_cite_value').textContent = Math.round(cite * 100) + '%';
+}
+</script>
+{% endblock %}

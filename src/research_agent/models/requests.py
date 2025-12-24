@@ -81,3 +81,27 @@ class ReportRequest(BaseModel):
         default_factory=RankingWeights,
         description="Ranking weights used",
     )
+
+
+class SearchResponse(BaseModel):
+    """Response model for /api/search endpoint."""
+
+    papers: List[dict] = Field(default_factory=list, description="Found papers")
+    count: int = Field(default=0, description="Total papers found")
+    query: str = Field(..., description="Search query used")
+
+
+class RankResponse(BaseModel):
+    """Response model for /api/rank endpoint."""
+
+    scored_papers: List[dict] = Field(
+        default_factory=list, description="Scored and ranked papers"
+    )
+    count: int = Field(default=0, description="Total papers ranked")
+
+
+class ClusterResponse(BaseModel):
+    """Response model for /api/cluster endpoint."""
+
+    clusters: List[dict] = Field(default_factory=list, description="Topic clusters")
+    count: int = Field(default=0, description="Number of clusters")

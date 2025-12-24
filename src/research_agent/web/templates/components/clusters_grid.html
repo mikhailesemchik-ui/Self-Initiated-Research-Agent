@@ -1,0 +1,17 @@
+{# Clusters grid component #}
+<div class="mt-6">
+    <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-white">Identified Clusters</h3>
+        <span class="text-sm text-teal-300 bg-teal-900/30 px-3 py-1 rounded-full border border-teal-500/30">
+            Total: {{ clusters|length }} Clusters
+        </span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% set cluster_colors = ['purple', 'blue', 'teal', 'indigo', 'pink', 'green', 'orange', 'cyan', 'rose', 'amber'] %}
+        {% for cluster in clusters %}
+        {% set color = cluster_colors[loop.index0 % cluster_colors|length] %}
+        {% include "components/cluster_card.html" %}
+        {% endfor %}
+    </div>
+</div>

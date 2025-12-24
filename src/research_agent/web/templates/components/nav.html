@@ -1,0 +1,51 @@
+<nav class="mb-8">
+    <div class="border-b border-gray-200/20">
+        <div class="flex space-x-2 sm:space-x-4">
+            <a href="/search"
+               class="px-3 sm:px-4 py-2 text-sm sm:text-base font-medium
+                      {% if current_page == 'search' %}
+                      text-white border-b-2 border-blue-500 bg-white/5 rounded-t-lg
+                      {% else %}
+                      text-gray-400 hover:text-white hover:border-gray-500 border-b-2 border-transparent
+                      {% endif %}">
+                Search
+            </a>
+            <a href="/rank-cluster"
+               class="px-3 sm:px-4 py-2 text-sm sm:text-base font-medium
+                      {% if current_page == 'rank-cluster' %}
+                      text-white border-b-2 border-blue-500 bg-white/5 rounded-t-lg
+                      {% else %}
+                      text-gray-400 hover:text-white hover:border-gray-500 border-b-2 border-transparent
+                      {% endif %}">
+                Rank &amp; Cluster
+            </a>
+            <a href="/clarify"
+               class="px-3 sm:px-4 py-2 text-sm sm:text-base font-medium
+                      {% if current_page == 'clarify' %}
+                      text-white border-b-2 border-blue-500 bg-white/5 rounded-t-lg
+                      {% else %}
+                      text-gray-400 hover:text-white hover:border-gray-500 border-b-2 border-transparent
+                      {% endif %}">
+                Clarify
+            </a>
+            <a href="/report"
+               class="px-3 sm:px-4 py-2 text-sm sm:text-base font-medium
+                      {% if current_page == 'report' %}
+                      text-white border-b-2 border-blue-500 bg-white/5 rounded-t-lg
+                      {% else %}
+                      text-gray-400 hover:text-white hover:border-gray-500 border-b-2 border-transparent
+                      {% endif %}">
+                Report
+            </a>
+            <a href="/about"
+               class="px-3 sm:px-4 py-2 text-sm sm:text-base font-medium
+                      {% if current_page == 'about' %}
+                      text-white border-b-2 border-blue-500 bg-white/5 rounded-t-lg
+                      {% else %}
+                      text-gray-400 hover:text-white hover:border-gray-500 border-b-2 border-transparent
+                      {% endif %}">
+                About
+            </a>
+        </div>
+    </div>
+</nav>

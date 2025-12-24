@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}Report - Research Agent{% endblock %}
+
+{% block content %}
+<div class="bg-gray-800/20 dark:bg-gray-900/40 p-6 sm:p-8 rounded-2xl border border-gray-500/20 glow-border">
+    <div class="flex items-center justify-between mb-6">
+        <h2 class="text-xl sm:text-2xl font-semibold text-white">Generate Research Report</h2>
+    </div>
+
+    <!-- Status Banner -->
+    <div class="mb-6">
+        {% if state.scored_papers %}
+        <div class="flex items-center gap-3 p-3 bg-green-900/30 border border-green-500/50 rounded-lg">
+            <span class="material-icons text-green-400">check_circle</span>
+            <p class="text-gray-300">
+                {{ state.scored_papers|length }} papers ready for synthesis
+                {% if state.clusters %} across {{ state.clusters|length }} clusters{% endif %}.
+            </p>
+        </div>
+        {% else %}
+        <div class="flex items-center gap-3 p-3 bg-yellow-900/30 border border-yellow-500/50 rounded-lg">
+            <span class="material-icons text-yellow-400">warning</span>
+            <p class="text-gray-300">No papers to synthesize. Please <a href="/rank-cluster" class="text-blue-400 underline">rank papers first</a>.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Generate Button -->
+    <form hx-post="/htmx/generate"
+          hx-target="#report-content"
+          hx-indicator="#generate-loading"
+          hx-swap="innerHTML">
+        <button type="submit"
+                class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20"
+                {% if not state.scored_papers %}disabled{% endif %}>
+            <span class="material-icons">auto_awesome</span>
+            <span>Generate Report</span>
+            <span id="generate-loading" class="htmx-indicator material-icons animate-spin">sync</span>
+        </button>
+    </form>
+
+    <!-- Report Content -->
+    <div id="report-content" class="mt-8">
+        {% if state.synthesis %}
+        {% set synthesis = state.synthesis %}
+        {% set gaps = state.gaps %}
+        {% include "components/report_content.html" %}
+        {% endif %}
+    </div>
+
+    <!-- Export Buttons -->
+    {% if state.synthesis %}
+    <div class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
+        <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+            <span class="material-icons text-blue-400">download</span>
+            Export Report
+        </h3>
+        <div class="flex flex-wrap gap-4">
+            <form action="/htmx/export/md" method="post" class="inline">
+                <button type="submit"
+                        class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+                    <span class="material-icons">description</span>
+                    Markdown
+                </button>
+            </form>
+            <form action="/htmx/export/csv" method="post" class="inline">
+                <button type="submit"
+                        class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+                    <span class="material-icons">table_chart</span>
+                    CSV
+                </button>
+            </form>
+            <form action="/htmx/export/pdf" method="post" class="inline">
+                <button type="submit"
+                        class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+                    <span class="material-icons">picture_as_pdf</span>
+                    PDF
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Previous Reports -->
+    {% if state.run_history %}
+    <div class="mt-8 border-t border-gray-700/50 pt-8">
+        <h3 class="text-lg font-semibold text-white mb-4">Previous Reports</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {% for run in state.run_history %}
+            <div class="bg-gray-800/50 dark:bg-gray-900/60 p-4 rounded-lg border border-gray-700 flex flex-col hover:border-blue-500/50 transition-colors">
+                <div class="flex justify-between items-start mb-2">
+                    <div class="p-2 bg-blue-500/10 rounded-lg text-blue-400">
+                        <span class="material-icons">description</span>
+                    </div>
+                    <span class="text-xs text-gray-500">{{ run.timestamp }}</span>
+                </div>
+                <h4 class="font-bold text-white truncate mb-1">{{ run.query }}</h4>
+                <p class="text-sm text-gray-400 mb-2">{{ run.papers_count }} papers, {{ run.clusters_count }} clusters</p>
+                <p class="text-sm text-gray-300 line-clamp-2 flex-grow">{{ run.preview }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
