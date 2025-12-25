@@ -1,0 +1,45 @@
+{# Clustering form component - used for OOB updates after ranking #}
+<h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+    <span class="material-icons text-teal-400">hub</span>
+    Clustering
+</h3>
+
+{% if scored_papers_count == 0 %}
+<div class="mb-4 flex items-center gap-3 p-3 bg-yellow-900/20 border border-yellow-500/30 rounded-lg">
+    <span class="material-icons text-yellow-400">info</span>
+    <p class="text-sm text-gray-300">Rank papers first to enable clustering. Clustering groups similar papers by topic.</p>
+</div>
+{% else %}
+<div class="mb-4 flex items-center gap-3 p-3 bg-green-900/20 border border-green-500/30 rounded-lg">
+    <span class="material-icons text-green-400">check_circle</span>
+    <p class="text-sm text-gray-300">{{ scored_papers_count }} ranked papers ready for clustering.</p>
+</div>
+{% endif %}
+
+<form hx-post="/htmx/cluster"
+      hx-target="#clusters-container"
+      hx-indicator="#cluster-loading"
+      hx-swap="innerHTML">
+
+    <div class="mb-6">
+        <label class="block text-sm font-medium text-blue-300 mb-2" for="n_clusters">Number of Clusters</label>
+        <input type="number"
+               name="n_clusters"
+               id="n_clusters"
+               min="0"
+               max="20"
+               value="0"
+               class="w-32 px-3 py-2 bg-gray-800/50 border border-blue-500/50 rounded-lg text-white focus:ring-2 focus:ring-blue-500"
+               {% if scored_papers_count == 0 %}disabled{% endif %}/>
+        <p class="text-xs text-gray-400 mt-1">Set to 0 for automatic detection</p>
+    </div>
+
+    <button type="submit"
+            class="w-full flex items-center justify-center gap-2 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg
+                   {% if scored_papers_count > 0 %}bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 shadow-blue-500/20{% else %}bg-gray-700 cursor-not-allowed opacity-60{% endif %}"
+            {% if scored_papers_count == 0 %}disabled{% endif %}>
+        <span class="material-icons">auto_awesome</span>
+        <span>Cluster Papers</span>
+        <span id="cluster-loading" class="htmx-indicator material-icons animate-spin">sync</span>
+    </button>
+</form>

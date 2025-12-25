@@ -1,28 +1,29 @@
 """FastAPI router for web frontend pages and HTMX endpoints."""
 
 import logging
-from datetime import datetime, UTC
+import tempfile
+import uuid
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
 
 import markdown
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from .state import SessionState, get_session_state, save_session_state
-from ..external import get_arxiv_client, get_openalex_client, get_s2_client
+from ..config import get_settings
 from ..embeddings import get_vector_store
-from ..features.ranking import PaperScorer
+from ..external import get_arxiv_client, get_openalex_client, get_s2_client
+from ..features.agent import generate_clarifying_questions, refine_query
 from ..features.clustering import PaperClusterer
-from ..features.synthesis import generate_synthesis, find_research_gaps
 from ..features.export import (
-    export_synthesis_to_markdown,
     export_scored_papers_to_csv,
+    export_synthesis_to_markdown,
     export_synthesis_to_pdf,
 )
-from ..features.agent import generate_clarifying_questions, refine_query
-from ..config import get_settings
+from ..features.ranking import PaperScorer
+from ..features.synthesis import find_research_gaps, generate_synthesis
+from .state import get_session_state, save_session_state
 
 logger = logging.getLogger(__name__)
 
@@ -77,12 +78,15 @@ async def rank_cluster_page(request: Request):
     """Render the rank and cluster page."""
     state = await get_session_state(request)
     logger.info(f"Rank-cluster page loaded. Papers in state: {len(state.papers)}")
+    # Build paper_id -> title lookup for cluster display
+    paper_titles = {p.paper_id: p.title for p in state.scored_papers} if state.scored_papers else {}
     return templates.TemplateResponse(
         "pages/rank_cluster.html",
         {
             "request": request,
             "state": state,
             "current_page": "rank-cluster",
+            "paper_titles": paper_titles,
         },
     )
 
@@ -210,17 +214,32 @@ async def htmx_search(
     citation_papers = openalex_papers if openalex_available else s2_papers
     all_papers.extend(citation_papers)
 
-    # Deduplicate by title (simple approach)
-    seen_titles = set()
-    unique_papers = []
+    # Track raw count before deduplication
+    raw_total = len(all_papers)
+
+    # Deduplicate by title, preferring papers with citation data
+    # Build a dict to keep the best paper for each title
+    papers_by_title = {}
     for paper in all_papers:
         title_lower = paper.title.lower().strip()
-        if title_lower not in seen_titles:
-            seen_titles.add(title_lower)
-            unique_papers.append(paper)
+        existing = papers_by_title.get(title_lower)
+        # Prefer paper with citation data over one without
+        if existing is None:
+            papers_by_title[title_lower] = paper
+        elif paper.citations is not None and existing.citations is None:
+            # New paper has citations, existing doesn't - prefer new
+            papers_by_title[title_lower] = paper
+        elif paper.source in ("openalex", "s2") and existing.source == "arxiv":
+            # Prefer citation sources over arxiv
+            papers_by_title[title_lower] = paper
+
+    unique_papers = list(papers_by_title.values())
+    duplicates_removed = raw_total - len(unique_papers)
 
     # Limit results
-    state.papers = unique_papers[:limit]
+    limited_papers = unique_papers[:limit]
+    limit_applied = len(unique_papers) > limit
+    state.papers = limited_papers
 
     # Mark step complete if we have papers
     if state.papers:
@@ -230,7 +249,7 @@ async def htmx_search(
 
     logger.info(f"Saving {len(state.papers)} papers to session")
     await save_session_state(request, state)
-    logger.info(f"Session saved successfully")
+    logger.info("Session saved successfully")
 
     return templates.TemplateResponse(
         "components/papers_grid.html",
@@ -239,6 +258,11 @@ async def htmx_search(
             "papers": state.papers,
             "source_status": state.source_status,
             "total_count": len(state.papers),
+            "raw_total": raw_total,
+            "unique_count": len(unique_papers),
+            "duplicates_removed": duplicates_removed,
+            "limit_applied": limit_applied,
+            "limit": limit,
         },
     )
 
@@ -283,7 +307,12 @@ async def htmx_rank(
         vector_store = get_vector_store()
         paper_ids = [p.paper_id for p in state.scored_papers]
         abstracts = [p.abstract for p in state.scored_papers]
-        vector_store.add_papers(paper_ids, abstracts)
+        # Include metadata for cluster label generation
+        metadatas = [
+            {"title": p.title, "abstract": p.abstract}
+            for p in state.scored_papers
+        ]
+        vector_store.add_papers(paper_ids, abstracts, metadatas)
         logger.info(f"Stored embeddings for {len(paper_ids)} papers")
     except Exception as e:
         logger.warning(f"Failed to store embeddings: {e}")
@@ -294,7 +323,7 @@ async def htmx_rank(
         "components/ranked_papers.html",
         {
             "request": request,
-            "scored_papers": scored_papers,
+            "scored_papers": state.scored_papers,  # Use sliced list, not full
             "top_k": top_k,
         },
     )
@@ -343,11 +372,15 @@ async def htmx_cluster(
 
     await save_session_state(request, state)
 
+    # Build paper_id -> title lookup for display
+    paper_titles = {p.paper_id: p.title for p in state.scored_papers}
+
     return templates.TemplateResponse(
         "components/clusters_grid.html",
         {
             "request": request,
             "clusters": clusters,
+            "paper_titles": paper_titles,
         },
     )
 
@@ -407,15 +440,27 @@ async def htmx_apply_refinements(request: Request):
             '<div class="text-yellow-400">No answers selected.</div>'
         )
 
+    # Check if we have papers to filter
+    if not state.scored_papers:
+        return HTMLResponse(
+            '<div class="flex items-center gap-3 p-3 bg-yellow-900/30 border '
+            'border-yellow-500/50 rounded-lg">'
+            '<span class="material-icons text-yellow-400">warning</span>'
+            '<p class="text-gray-300">No ranked papers available. '
+            'Please <a href="/rank-cluster" class="text-blue-400 underline">rank papers first</a>.</p>'
+            '</div>'
+        )
+
     # Save selected answers to state for visual persistence
     state.selected_answers = answers
 
     # Get refined filters using refine_query
     refined = refine_query(state.query, answers)
 
-    # Apply filters to papers
+    # Apply filters to get refined paper set for Report
+    # Original scored_papers remain intact for Rank & Cluster page
     filtered_papers = list(state.scored_papers)
-    original_count = len(filtered_papers)
+    original_count = len(state.scored_papers)
 
     # Apply year filter
     if "year_min" in refined or "year_max" in refined:
@@ -447,7 +492,8 @@ async def htmx_apply_refinements(request: Request):
             if topic in p.title.lower() or topic in (p.abstract or "").lower()
         ]
 
-    state.scored_papers = filtered_papers
+    # Store filtered papers for Report (original scored_papers stay intact)
+    state.refined_papers = filtered_papers
 
     # Mark step 3 complete
     if 3 not in state.completed_steps:
@@ -456,14 +502,27 @@ async def htmx_apply_refinements(request: Request):
 
     await save_session_state(request, state)
 
-    return HTMLResponse(
-        f'<div class="flex items-center gap-3 p-3 bg-green-900/30 border '
-        f'border-green-500/50 rounded-lg">'
-        f'<span class="material-icons text-green-400">check_circle</span>'
-        f'<p class="text-gray-300">Refinements applied. '
-        f'{len(filtered_papers)} of {original_count} papers match your criteria.</p>'
-        f'</div>'
-    )
+    matched_count = len(filtered_papers)
+    if matched_count == 0:
+        return HTMLResponse(
+            f'<div class="flex items-center gap-3 p-3 bg-yellow-900/30 border '
+            f'border-yellow-500/50 rounded-lg">'
+            f'<span class="material-icons text-yellow-400">warning</span>'
+            f'<p class="text-gray-300">No papers match your criteria. '
+            f'Consider adjusting your filters or <a href="/report" class="text-blue-400 underline">'
+            f'generate report with all {original_count} papers</a>.</p>'
+            f'</div>'
+        )
+    else:
+        return HTMLResponse(
+            f'<div class="flex items-center gap-3 p-3 bg-green-900/30 border '
+            f'border-green-500/50 rounded-lg">'
+            f'<span class="material-icons text-green-400">check_circle</span>'
+            f'<p class="text-gray-300">Refinements applied. '
+            f'<strong>{matched_count} of {original_count}</strong> papers match your criteria '
+            f'and will be used for synthesis.</p>'
+            f'</div>'
+        )
 
 
 @router.post("/htmx/generate", response_class=HTMLResponse)
@@ -471,15 +530,30 @@ async def htmx_generate_report(request: Request):
     """Generate report and return synthesis/gaps HTML fragment."""
     state = await get_session_state(request)
 
-    if not state.scored_papers:
+    # Use refined_papers if Clarify was used, otherwise scored_papers
+    papers_for_report = state.refined_papers if state.refined_papers else state.scored_papers
+
+    if not papers_for_report:
         return HTMLResponse(
-            '<div class="text-red-400">No papers to synthesize.</div>'
+            '<div class="text-red-400">No papers to synthesize. '
+            'Please rank papers first or adjust Clarify filters.</div>'
         )
 
+    # Auto-cluster if we have enough papers but no clusters yet
+    if not state.clusters and len(papers_for_report) >= 3:
+        try:
+            clusterer = PaperClusterer()
+            paper_ids = [p.paper_id for p in papers_for_report]
+            state.clusters = clusterer.cluster_papers(paper_ids, state.query)
+            logger.info(f"Auto-clustered into {len(state.clusters)} clusters")
+        except Exception as e:
+            logger.warning(f"Auto-clustering failed: {e}")
+            # Continue without clusters
+
     try:
-        # Generate synthesis
+        # Generate synthesis using the papers for report
         synthesis = generate_synthesis(
-            state.scored_papers,
+            papers_for_report,
             state.clusters,
             state.query,
         )
@@ -487,7 +561,7 @@ async def htmx_generate_report(request: Request):
 
         # Find gaps (only takes papers and query, no clusters)
         gaps = find_research_gaps(
-            state.scored_papers,
+            papers_for_report,
             state.query,
         )
         state.gaps = gaps
@@ -501,28 +575,33 @@ async def htmx_generate_report(request: Request):
     if 4 not in state.completed_steps:
         state.completed_steps.append(4)
 
-    # Add to run history
+    # Add to run history with unique ID for restoration
+    run_id = str(uuid.uuid4())[:8]
     state.run_history.insert(
         0,
         {
+            "id": run_id,
             "timestamp": datetime.now(UTC).strftime("%Y-%m-%d %H:%M"),
             "query": state.query,
-            "papers_count": len(state.scored_papers),
+            "papers_count": len(papers_for_report),
             "clusters_count": len(state.clusters),
             "preview": synthesis[:200] + "..." if len(synthesis) > 200 else synthesis,
+            "synthesis": synthesis,
+            "gaps": gaps,
         },
     )
-    # Keep only last 10 runs
-    state.run_history = state.run_history[:10]
+    # Keep only last 5 runs (with full content, limit to avoid session bloat)
+    state.run_history = state.run_history[:5]
 
     await save_session_state(request, state)
 
     return templates.TemplateResponse(
-        "components/report_content.html",
+        "components/report_full.html",
         {
             "request": request,
             "synthesis": synthesis,
             "gaps": gaps,
+            "run_history": state.run_history,
         },
     )
 
@@ -535,22 +614,24 @@ async def htmx_export(request: Request, fmt: str):
     if not state.synthesis:
         return HTMLResponse('<div class="text-red-400">No report to export.</div>')
 
-    weights = {
-        "relevance": state.weight_rel,
-        "recency": state.weight_recency,
-        "citations": state.weight_cite,
-    }
-
     if fmt == "md":
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".md", delete=False, encoding="utf-8"
+        ) as tmp:
+            output_path = tmp.name
+
         file_path = export_synthesis_to_markdown(
             scored_papers=state.scored_papers,
             clusters=state.clusters,
             query=state.query,
             synthesis=state.synthesis,
             gaps=state.gaps,
+            output_path=output_path,
             year_min=state.year_min,
             year_max=state.year_max,
-            weights=weights,
+            weight_rel=state.weight_rel,
+            weight_recency=state.weight_recency,
+            weight_cite=state.weight_cite,
         )
         return FileResponse(
             path=file_path,
@@ -559,12 +640,20 @@ async def htmx_export(request: Request, fmt: str):
             content_disposition_type="attachment",
         )
     elif fmt == "csv":
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".csv", delete=False, encoding="utf-8"
+        ) as tmp:
+            output_path = tmp.name
+
         file_path = export_scored_papers_to_csv(
             scored_papers=state.scored_papers,
+            output_path=output_path,
             query=state.query,
             year_min=state.year_min,
             year_max=state.year_max,
-            weights=weights,
+            weight_rel=state.weight_rel,
+            weight_recency=state.weight_recency,
+            weight_cite=state.weight_cite,
         )
         return FileResponse(
             path=file_path,
@@ -573,29 +662,81 @@ async def htmx_export(request: Request, fmt: str):
             content_disposition_type="attachment",
         )
     elif fmt == "pdf":
-        file_path = export_synthesis_to_pdf(
-            scored_papers=state.scored_papers,
-            clusters=state.clusters,
-            query=state.query,
-            synthesis=state.synthesis,
-            gaps=state.gaps,
-            year_min=state.year_min,
-            year_max=state.year_max,
-            weights=weights,
-        )
-        if file_path:
+        with tempfile.NamedTemporaryFile(
+            mode="w", suffix=".pdf", delete=False, encoding="utf-8"
+        ) as tmp:
+            output_path = tmp.name
+
+        try:
+            file_path = export_synthesis_to_pdf(
+                scored_papers=state.scored_papers,
+                clusters=state.clusters,
+                query=state.query,
+                synthesis=state.synthesis,
+                gaps=state.gaps,
+                output_path=output_path,
+                year_min=state.year_min,
+                year_max=state.year_max,
+                weight_rel=state.weight_rel,
+                weight_recency=state.weight_recency,
+                weight_cite=state.weight_cite,
+            )
             return FileResponse(
                 path=file_path,
                 filename="research_report.pdf",
                 media_type="application/pdf",
                 content_disposition_type="attachment",
             )
-        return HTMLResponse(
-            '<div class="text-yellow-400">PDF export requires markdown-pdf. '
-            'Install with: npm install -g markdown-pdf</div>'
-        )
+        except Exception as e:
+            logger.error(f"PDF export failed: {e}")
+            return HTMLResponse(
+                f'<div class="text-red-400">PDF export failed: {str(e)[:100]}</div>'
+            )
 
     return HTMLResponse(f'<div class="text-red-400">Unknown format: {fmt}</div>')
+
+
+@router.post("/htmx/restore/{run_id}", response_class=HTMLResponse)
+async def htmx_restore_report(request: Request, run_id: str):
+    """Restore a previous report by ID."""
+    state = await get_session_state(request)
+
+    # Find the report in history
+    report = None
+    for run in state.run_history:
+        if run.get("id") == run_id:
+            report = run
+            break
+
+    if not report:
+        return HTMLResponse(
+            '<div class="text-red-400">Report not found.</div>'
+        )
+
+    # Restore synthesis and gaps to current state
+    state.synthesis = report.get("synthesis", "")
+    state.gaps = report.get("gaps", "")
+    await save_session_state(request, state)
+
+    # Get counts from the restored report for status banner
+    papers_count = report.get("papers_count", 0)
+    clusters_count = report.get("clusters_count", 0)
+    restored_from = report.get("timestamp", "previous run")
+
+    return templates.TemplateResponse(
+        "components/report_restored.html",
+        {
+            "request": request,
+            "synthesis": state.synthesis,
+            "gaps": state.gaps,
+            "run_history": state.run_history,
+            "papers_count": papers_count,
+            "clusters_count": clusters_count,
+            "restored_from": restored_from,
+            "is_refined": False,  # Restored reports don't have refinement context
+            "total_ranked": papers_count,  # Use same count for restored reports
+        },
+    )
 
 
 @router.post("/htmx/reset", response_class=HTMLResponse)

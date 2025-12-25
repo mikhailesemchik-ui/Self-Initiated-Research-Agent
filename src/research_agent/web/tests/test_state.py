@@ -1,9 +1,8 @@
 """Tests for session state management."""
 
-import pytest
 
-from research_agent.web.state import SessionState
 from research_agent.models.paper import Paper
+from research_agent.web.state import SessionState
 
 
 class TestSessionState:

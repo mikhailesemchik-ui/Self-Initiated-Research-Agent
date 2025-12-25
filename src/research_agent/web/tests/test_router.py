@@ -2,7 +2,6 @@
 
 import pytest
 from fastapi.testclient import TestClient
-from starsessions import CookieStore, SessionMiddleware
 
 from research_agent.main import app
 

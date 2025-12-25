@@ -1,13 +1,16 @@
 """Session state management for the web frontend."""
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import Request
 from starsessions import load_session
 
-from ..models.paper import Paper, ScoredPaper
 from ..models.cluster import TopicCluster
+from ..models.paper import Paper, ScoredPaper
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -22,6 +25,7 @@ class SessionState:
     limit: int = 50
     papers: list[Paper] = field(default_factory=list)
     scored_papers: list[ScoredPaper] = field(default_factory=list)
+    refined_papers: list[ScoredPaper] = field(default_factory=list)  # Filtered subset for Report
     clusters: list[TopicCluster] = field(default_factory=list)
     clarifying_questions: list[dict[str, Any]] = field(default_factory=list)
     selected_answers: dict[str, str] = field(default_factory=dict)
@@ -45,6 +49,7 @@ class SessionState:
             "limit": self.limit,
             "papers": [p.model_dump(mode="json") for p in self.papers],
             "scored_papers": [sp.model_dump(mode="json") for sp in self.scored_papers],
+            "refined_papers": [rp.model_dump(mode="json") for rp in self.refined_papers],
             "clusters": [c.model_dump(mode="json") for c in self.clusters],
             "clarifying_questions": self.clarifying_questions,
             "selected_answers": self.selected_answers,
@@ -70,6 +75,7 @@ class SessionState:
         state.limit = data.get("limit", 50)
         state.papers = [Paper(**p) for p in data.get("papers", [])]
         state.scored_papers = [ScoredPaper(**sp) for sp in data.get("scored_papers", [])]
+        state.refined_papers = [ScoredPaper(**rp) for rp in data.get("refined_papers", [])]
         state.clusters = [TopicCluster(**c) for c in data.get("clusters", [])]
         state.clarifying_questions = data.get("clarifying_questions", [])
         state.selected_answers = data.get("selected_answers", {})
@@ -90,6 +96,7 @@ class SessionState:
         self.query = ""
         self.papers = []
         self.scored_papers = []
+        self.refined_papers = []
         self.clusters = []
         self.clarifying_questions = []
         self.selected_answers = {}
@@ -102,8 +109,21 @@ async def get_session_state(request: Request) -> SessionState:
     """Get or create session state from request."""
     await load_session(request)
     session = request.session
+    session_id = getattr(request.state, "session_id", "unknown")
+
     if "state" not in session:
+        logger.info(f"Creating new session state (session_id={session_id})")
         session["state"] = SessionState().to_dict()
+    else:
+        data = session["state"]
+        papers_count = len(data.get("papers", []))
+        scored_count = len(data.get("scored_papers", []))
+        clusters_count = len(data.get("clusters", []))
+        logger.debug(
+            f"Loaded session state (session_id={session_id}): "
+            f"papers={papers_count}, scored={scored_count}, clusters={clusters_count}"
+        )
+
     return SessionState.from_dict(session["state"])
 
 
@@ -111,5 +131,13 @@ async def save_session_state(request: Request, state: SessionState) -> None:
     """Save session state to request session."""
     # Ensure session is loaded
     await load_session(request)
+    session_id = getattr(request.state, "session_id", "unknown")
+
     # Update session data
     request.session["state"] = state.to_dict()
+
+    logger.debug(
+        f"Saved session state (session_id={session_id}): "
+        f"papers={len(state.papers)}, scored={len(state.scored_papers)}, "
+        f"clusters={len(state.clusters)}"
+    )

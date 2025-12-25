@@ -1,0 +1,9 @@
+{# Restored report component - includes OOB update for status banner #}
+
+{# Out-of-band update for status banner with restored report's counts #}
+<div id="report-status-banner" hx-swap-oob="innerHTML" class="mb-6">
+    {% include "components/report_status.html" %}
+</div>
+
+{# Main report content #}
+{% include "components/report_full.html" %}

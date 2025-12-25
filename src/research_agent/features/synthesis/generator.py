@@ -267,6 +267,25 @@ def generate_synthesis(
 
     # Citation Analysis
     md_lines.append("\n## Citation Analysis\n")
+
+    # Count papers without citation data and analyze sources
+    papers_without_citations = sum(1 for p in papers if p.citations is None)
+    arxiv_papers = sum(1 for p in papers if p.source == "arxiv")
+
+    # Add source note if many papers lack citation data
+    if papers_without_citations > 0:
+        if arxiv_papers > 0 and arxiv_papers >= papers_without_citations * 0.5:
+            md_lines.append(
+                f"*Note: {papers_without_citations} of {len(papers)} papers lack citation data. "
+                f"arXiv ({arxiv_papers} papers) does not provide citation counts. "
+                f"Citation metrics below are based on papers with available data.*\n\n"
+            )
+        else:
+            md_lines.append(
+                f"*Note: {papers_without_citations} of {len(papers)} papers lack citation data. "
+                f"Metrics below are based on papers with available data.*\n\n"
+            )
+
     md_lines.append(f"- **Total Citations:** {total_citations:,}\n")
     md_lines.append(f"- **Average Citations:** {avg_citations:.1f}\n")
     md_lines.append(

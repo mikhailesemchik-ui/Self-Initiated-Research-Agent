@@ -1,0 +1,30 @@
+{# Report status banner component - shows papers and clusters count #}
+{% if papers_count > 0 %}
+<div class="flex items-center gap-3 p-3 bg-green-900/30 border border-green-500/50 rounded-lg">
+    <span class="material-icons text-green-400">check_circle</span>
+    <p class="text-gray-300">
+        <strong>{{ papers_count }}</strong> papers ready for synthesis
+        {% if is_refined and total_ranked and total_ranked != papers_count %}
+        <span class="text-gray-400">(filtered from {{ total_ranked }} ranked)</span>
+        {% endif %}
+        {% if clusters_count > 0 %} across {{ clusters_count }} clusters{% endif %}.
+        {% if restored_from %}
+        <span class="text-blue-300 ml-2">(Restored from {{ restored_from }})</span>
+        {% endif %}
+    </p>
+</div>
+{% elif total_ranked is defined and total_ranked > 0 %}
+<div class="flex items-center gap-3 p-3 bg-yellow-900/30 border border-yellow-500/50 rounded-lg">
+    <span class="material-icons text-yellow-400">warning</span>
+    <p class="text-gray-300">
+        No papers match your Clarify filters (0 of {{ total_ranked }}).
+        <a href="/clarify" class="text-blue-400 underline">Adjust filters</a> or
+        <a href="/rank-cluster" class="text-blue-400 underline">use all ranked papers</a>.
+    </p>
+</div>
+{% else %}
+<div class="flex items-center gap-3 p-3 bg-yellow-900/30 border border-yellow-500/50 rounded-lg">
+    <span class="material-icons text-yellow-400">warning</span>
+    <p class="text-gray-300">No papers to synthesize. Please <a href="/rank-cluster" class="text-blue-400 underline">rank papers first</a>.</p>
+</div>
+{% endif %}

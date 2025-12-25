@@ -6,10 +6,24 @@
 <div class="bg-gray-800/20 dark:bg-gray-900/40 p-6 sm:p-8 rounded-2xl border border-gray-500/20 glow-border">
     <h2 class="text-xl sm:text-2xl font-semibold mb-6 text-white">Search for Papers</h2>
 
-    <form hx-post="/htmx/search"
+    <form id="search-form"
+          hx-post="/htmx/search"
           hx-target="#papers-container"
           hx-indicator="#search-loading"
           hx-swap="innerHTML">
+
+        <!-- Query Validation Error -->
+        <div id="query-error" class="hidden mb-4 flex items-center gap-3 p-3 bg-red-900/30 border border-red-500/50 rounded-lg">
+            <span class="material-icons text-red-400">error</span>
+            <p class="text-red-300">Please enter a search query.</p>
+        </div>
+
+        <!-- Year Validation Error -->
+        <div id="year-error" class="hidden mb-4 flex items-center gap-3 p-3 bg-red-900/30 border border-red-500/50 rounded-lg">
+            <span class="material-icons text-red-400">error</span>
+            <p class="text-red-300">Year Min must be less than or equal to Year Max.</p>
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-12 gap-4 mb-6">
             <!-- Query Input -->
             <div class="md:col-span-6">
@@ -21,8 +35,7 @@
                            name="query"
                            type="text"
                            placeholder="e.g., machine learning, natural language processing"
-                           value="{{ state.query }}"
-                           required/>
+                           value="{{ state.query }}"/>
                 </div>
             </div>
 
@@ -81,13 +94,13 @@
         </button>
     </form>
 
-    <!-- Status -->
-    <div class="mt-8">
+    <!-- Status (updated via hx-swap-oob) -->
+    <div id="search-status" class="mt-8">
         <h3 class="text-lg font-semibold text-white mb-3">Status</h3>
         <div class="flex items-center gap-3 p-3 bg-gray-900/50 dark:bg-gray-800/30 border border-blue-500/50 rounded-lg">
             {% if state.papers %}
             <span class="material-icons text-green-400">check_circle</span>
-            <p class="text-gray-300">Found {{ state.papers|length }} papers ready for ranking.</p>
+            <p class="text-gray-300">Found {{ state.papers|length }} unique papers ready for ranking.</p>
             {% else %}
             <span class="material-icons text-blue-400 animate-pulse">pending</span>
             <p class="text-gray-300">Ready to search for papers...</p>
@@ -104,4 +117,63 @@
         {% endif %}
     </div>
 </div>
+
+<script>
+// Form validation
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('search-form');
+    const queryInput = document.getElementById('query');
+    const queryError = document.getElementById('query-error');
+    const yearMin = document.getElementById('year_min');
+    const yearMax = document.getElementById('year_max');
+    const yearError = document.getElementById('year-error');
+
+    function validateQuery() {
+        const queryVal = queryInput.value.trim();
+
+        if (!queryVal) {
+            queryError.classList.remove('hidden');
+            queryInput.classList.add('border-red-500');
+            queryInput.classList.remove('border-blue-500/50');
+            return false;
+        } else {
+            queryError.classList.add('hidden');
+            queryInput.classList.remove('border-red-500');
+            queryInput.classList.add('border-blue-500/50');
+            return true;
+        }
+    }
+
+    function validateYears() {
+        const minVal = parseInt(yearMin.value, 10);
+        const maxVal = parseInt(yearMax.value, 10);
+
+        if (minVal > maxVal) {
+            yearError.classList.remove('hidden');
+            yearMin.classList.add('border-red-500');
+            yearMax.classList.add('border-red-500');
+            return false;
+        } else {
+            yearError.classList.add('hidden');
+            yearMin.classList.remove('border-red-500');
+            yearMax.classList.remove('border-red-500');
+            return true;
+        }
+    }
+
+    // Validate on input change
+    queryInput.addEventListener('input', validateQuery);
+    yearMin.addEventListener('change', validateYears);
+    yearMax.addEventListener('change', validateYears);
+
+    // Prevent form submission if validation fails
+    form.addEventListener('htmx:confirm', function(evt) {
+        const queryValid = validateQuery();
+        const yearsValid = validateYears();
+        if (!queryValid || !yearsValid) {
+            evt.preventDefault();
+        }
+    });
+});
+</script>
 {% endblock %}

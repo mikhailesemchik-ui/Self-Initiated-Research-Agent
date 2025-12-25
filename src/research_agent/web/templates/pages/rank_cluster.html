@@ -89,26 +89,33 @@
 
             <!-- Presets -->
             <div class="mb-6">
-                <label class="block text-sm font-medium text-gray-400 mb-2">Quick Presets</label>
-                <div class="flex flex-wrap gap-2">
+                <div class="flex items-center justify-between mb-2">
+                    <label class="text-sm font-medium text-gray-400">Quick Presets</label>
+                    <span id="current-preset" class="text-xs text-blue-400"></span>
+                </div>
+                <div class="flex flex-wrap gap-2" id="preset-buttons">
                     <button type="button"
-                            onclick="setPreset(0.6, 0.2, 0.2)"
-                            class="px-4 py-2 bg-purple-900/30 hover:bg-purple-900/50 text-purple-300 rounded-lg border border-purple-500/30 text-sm transition-colors">
+                            data-preset="balanced"
+                            onclick="setPreset(0.6, 0.2, 0.2, 'Balanced', this)"
+                            class="preset-btn px-4 py-2 bg-purple-900/30 hover:bg-purple-900/50 text-purple-300 rounded-lg border border-purple-500/30 text-sm transition-colors">
                         Balanced
                     </button>
                     <button type="button"
-                            onclick="setPreset(0.4, 0.5, 0.1)"
-                            class="px-4 py-2 bg-blue-900/30 hover:bg-blue-900/50 text-blue-300 rounded-lg border border-blue-500/30 text-sm transition-colors">
+                            data-preset="freshness"
+                            onclick="setPreset(0.4, 0.5, 0.1, 'Freshness', this)"
+                            class="preset-btn px-4 py-2 bg-blue-900/30 hover:bg-blue-900/50 text-blue-300 rounded-lg border border-blue-500/30 text-sm transition-colors">
                         Freshness
                     </button>
                     <button type="button"
-                            onclick="setPreset(0.3, 0.2, 0.5)"
-                            class="px-4 py-2 bg-green-900/30 hover:bg-green-900/50 text-green-300 rounded-lg border border-green-500/30 text-sm transition-colors">
+                            data-preset="academic"
+                            onclick="setPreset(0.3, 0.2, 0.5, 'Academic', this)"
+                            class="preset-btn px-4 py-2 bg-green-900/30 hover:bg-green-900/50 text-green-300 rounded-lg border border-green-500/30 text-sm transition-colors">
                         Academic
                     </button>
                     <button type="button"
-                            onclick="setPreset(0.5, 0.3, 0.2)"
-                            class="px-4 py-2 bg-teal-900/30 hover:bg-teal-900/50 text-teal-300 rounded-lg border border-teal-500/30 text-sm transition-colors">
+                            data-preset="exploratory"
+                            onclick="setPreset(0.5, 0.3, 0.2, 'Exploratory', this)"
+                            class="preset-btn px-4 py-2 bg-teal-900/30 hover:bg-teal-900/50 text-teal-300 rounded-lg border border-teal-500/30 text-sm transition-colors">
                         Exploratory
                     </button>
                 </div>
@@ -147,37 +154,9 @@
     </div>
 
     <!-- Clustering Section -->
-    <div class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
-        <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-            <span class="material-icons text-teal-400">hub</span>
-            Clustering
-        </h3>
-
-        <form hx-post="/htmx/cluster"
-              hx-target="#clusters-container"
-              hx-indicator="#cluster-loading"
-              hx-swap="innerHTML">
-
-            <div class="mb-6">
-                <label class="block text-sm font-medium text-blue-300 mb-2" for="n_clusters">Number of Clusters</label>
-                <input type="number"
-                       name="n_clusters"
-                       id="n_clusters"
-                       min="0"
-                       max="20"
-                       value="0"
-                       class="w-32 px-3 py-2 bg-gray-800/50 border border-blue-500/50 rounded-lg text-white focus:ring-2 focus:ring-blue-500"/>
-                <p class="text-xs text-gray-400 mt-1">Set to 0 for automatic detection</p>
-            </div>
-
-            <button type="submit"
-                    class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20"
-                    {% if not state.scored_papers %}disabled{% endif %}>
-                <span class="material-icons">auto_awesome</span>
-                <span>Cluster Papers</span>
-                <span id="cluster-loading" class="htmx-indicator material-icons animate-spin">sync</span>
-            </button>
-        </form>
+    <div id="clustering-section" class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
+        {% set scored_papers_count = state.scored_papers|length if state.scored_papers else 0 %}
+        {% include "components/clustering_form.html" %}
     </div>
 
     <!-- Clusters Container -->
@@ -190,13 +169,45 @@
 </div>
 
 <script>
-function setPreset(rel, recency, cite) {
+function setPreset(rel, recency, cite, name, button) {
+    // Update slider values
     document.getElementById('weight_rel').value = rel;
     document.getElementById('weight_recency').value = recency;
     document.getElementById('weight_cite').value = cite;
     document.getElementById('weight_rel_value').textContent = Math.round(rel * 100) + '%';
     document.getElementById('weight_recency_value').textContent = Math.round(recency * 100) + '%';
     document.getElementById('weight_cite_value').textContent = Math.round(cite * 100) + '%';
+
+    // Clear active state from all preset buttons
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-gray-900');
+    });
+
+    // Add active state to clicked button
+    if (button) {
+        button.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-gray-900');
+    }
+
+    // Update current preset label
+    document.getElementById('current-preset').textContent = name ? 'Current: ' + name : '';
 }
+
+// Check for default preset on page load
+document.addEventListener('DOMContentLoaded', function() {
+    const rel = parseFloat(document.getElementById('weight_rel').value);
+    const recency = parseFloat(document.getElementById('weight_recency').value);
+    const cite = parseFloat(document.getElementById('weight_cite').value);
+
+    // Match current values to a preset
+    if (rel === 0.6 && recency === 0.2 && cite === 0.2) {
+        setPreset(0.6, 0.2, 0.2, 'Balanced', document.querySelector('[data-preset="balanced"]'));
+    } else if (rel === 0.4 && recency === 0.5 && cite === 0.1) {
+        setPreset(0.4, 0.5, 0.1, 'Freshness', document.querySelector('[data-preset="freshness"]'));
+    } else if (rel === 0.3 && recency === 0.2 && cite === 0.5) {
+        setPreset(0.3, 0.2, 0.5, 'Academic', document.querySelector('[data-preset="academic"]'));
+    } else if (rel === 0.5 && recency === 0.3 && cite === 0.2) {
+        setPreset(0.5, 0.3, 0.2, 'Exploratory', document.querySelector('[data-preset="exploratory"]'));
+    }
+});
 </script>
 {% endblock %}

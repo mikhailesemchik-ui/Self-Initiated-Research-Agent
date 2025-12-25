@@ -1,0 +1,100 @@
+{# Full report component - includes synthesis, export buttons, and history #}
+
+<!-- Synthesis and Gaps -->
+{% include "components/report_content.html" %}
+
+<!-- Export Buttons -->
+<div class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
+    <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+        <span class="material-icons text-blue-400">download</span>
+        Export Report
+    </h3>
+    <div class="flex flex-wrap gap-4">
+        <button type="button"
+                onclick="downloadExport('md', 'research_report.md')"
+                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+            <span class="material-icons">description</span>
+            Markdown
+        </button>
+        <button type="button"
+                onclick="downloadExport('csv', 'research_papers.csv')"
+                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+            <span class="material-icons">table_chart</span>
+            CSV
+        </button>
+        <button type="button"
+                onclick="downloadExport('pdf', 'research_report.pdf')"
+                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+            <span class="material-icons">picture_as_pdf</span>
+            PDF
+        </button>
+    </div>
+    <div id="export-status" class="mt-4"></div>
+</div>
+
+<script>
+async function downloadExport(format, filename) {
+    const statusDiv = document.getElementById('export-status');
+    statusDiv.innerHTML = '<div class="flex items-center gap-2 text-blue-400"><span class="material-icons animate-spin">sync</span> Generating ' + format.toUpperCase() + '...</div>';
+
+    try {
+        const response = await fetch('/htmx/export/' + format, {
+            method: 'POST',
+            credentials: 'include'
+        });
+
+        if (!response.ok) {
+            const text = await response.text();
+            statusDiv.innerHTML = '<div class="text-red-400">' + text + '</div>';
+            return;
+        }
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        a.remove();
+
+        statusDiv.innerHTML = '<div class="flex items-center gap-2 text-green-400"><span class="material-icons">check_circle</span> Downloaded ' + filename + '</div>';
+        setTimeout(() => { statusDiv.innerHTML = ''; }, 3000);
+    } catch (error) {
+        statusDiv.innerHTML = '<div class="text-red-400">Download failed: ' + error.message + '</div>';
+    }
+}
+</script>
+
+<!-- Previous Reports -->
+{% if run_history %}
+<div class="mt-8 border-t border-gray-700/50 pt-8">
+    <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-semibold text-white">Previous Reports</h3>
+        <span class="text-xs text-gray-500">Click a card to restore</span>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for run in run_history %}
+        <div hx-post="/htmx/restore/{{ run.id }}"
+             hx-target="#report-content"
+             hx-swap="innerHTML"
+             class="bg-gray-800/50 dark:bg-gray-900/60 p-4 rounded-lg border border-gray-700 flex flex-col hover:border-blue-500/50 hover:bg-gray-800/70 transition-colors cursor-pointer group">
+            <div class="flex justify-between items-start mb-2">
+                <div class="p-2 bg-blue-500/10 rounded-lg text-blue-400 group-hover:bg-blue-500/20">
+                    <span class="material-icons">description</span>
+                </div>
+                <span class="text-xs text-gray-500">{{ run.timestamp }}</span>
+            </div>
+            <h4 class="font-bold text-white truncate mb-1 group-hover:text-blue-300">{{ run.query }}</h4>
+            <p class="text-sm text-gray-400 mb-2">{{ run.papers_count }} papers, {{ run.clusters_count }} clusters</p>
+            <p class="text-sm text-gray-300 line-clamp-2 flex-grow">{{ run.preview }}</p>
+            <div class="mt-3 flex items-center gap-1 text-xs text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                <span class="material-icons text-sm">restore</span>
+                Click to restore this report
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}

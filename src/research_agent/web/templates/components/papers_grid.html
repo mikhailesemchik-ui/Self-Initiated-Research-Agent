@@ -1,19 +1,39 @@
 {# Papers grid component - displays search results #}
 
+{# Out-of-band status update #}
+<div id="search-status" hx-swap-oob="true" class="mt-8">
+    <h3 class="text-lg font-semibold text-white mb-3">Status</h3>
+    <div class="flex items-center gap-3 p-3 bg-gray-900/50 dark:bg-gray-800/30 border border-green-500/50 rounded-lg">
+        <span class="material-icons text-green-400">check_circle</span>
+        <p class="text-gray-300">
+            {% if raw_total is defined and unique_count is defined %}
+                {# Show accurate breakdown: fetched → unique (dedup) → displayed (limit) #}
+                Fetched <strong>{{ raw_total }}</strong> papers
+                {% if duplicates_removed > 0 %}
+                → <strong>{{ unique_count }}</strong> unique
+                <span class="text-gray-400">({{ duplicates_removed }} duplicate{{ 's' if duplicates_removed != 1 else '' }} removed)</span>
+                {% endif %}
+                {% if limit_applied %}
+                → <strong>{{ papers|length }}</strong> displayed
+                <span class="text-gray-400">(limited to {{ limit }})</span>
+                {% elif duplicates_removed == 0 %}
+                → <strong>{{ papers|length }}</strong> unique papers ready for ranking.
+                {% endif %}
+            {% else %}
+            Found <strong>{{ papers|length }}</strong> unique papers ready for ranking.
+            {% endif %}
+        </p>
+    </div>
+</div>
+
 {% include "components/status_banner.html" %}
 
 <div class="mt-6">
     <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-semibold text-white">Papers Found</h3>
-        {% if total_count is defined %}
         <span class="text-sm text-blue-300 bg-blue-900/30 px-3 py-1 rounded-full border border-blue-500/30">
-            Total: {{ total_count }} Papers
+            {{ papers|length }} Unique Papers
         </span>
-        {% elif papers %}
-        <span class="text-sm text-blue-300 bg-blue-900/30 px-3 py-1 rounded-full border border-blue-500/30">
-            Total: {{ papers|length }} Papers
-        </span>
-        {% endif %}
     </div>
 
     {% if papers %}

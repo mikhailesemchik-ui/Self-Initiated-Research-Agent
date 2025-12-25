@@ -30,8 +30,9 @@
     <div class="mt-3 space-y-2 flex-grow">
         <p class="text-xs text-gray-400 uppercase tracking-wide">Top Papers:</p>
         {% for paper_id in cluster.paper_ids[:3] %}
-        <div class="text-sm text-gray-300 truncate">
-            {{ loop.index }}. {{ paper_id[:50] }}{% if paper_id|length > 50 %}...{% endif %}
+        {% set title = paper_titles.get(paper_id, paper_id) if paper_titles else paper_id %}
+        <div class="text-sm text-gray-300 truncate" title="{{ title }}">
+            {{ loop.index }}. {{ title[:50] }}{% if title|length > 50 %}...{% endif %}
         </div>
         {% endfor %}
         {% if cluster.paper_ids|length > 3 %}
