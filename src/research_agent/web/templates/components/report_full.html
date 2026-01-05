@@ -1,5 +1,16 @@
 {# Full report component - includes synthesis, export buttons, and history #}
 
+<!-- P2: Auto-cluster notification -->
+{% if auto_clustered %}
+<div class="mb-6 flex items-center gap-3 p-3 bg-blue-900/30 border border-blue-500/50 rounded-lg">
+    <span class="material-icons text-blue-400">auto_awesome</span>
+    <p class="text-gray-300">
+        <strong>Auto-clustered</strong> into {{ auto_cluster_count }} topic clusters for synthesis.
+        <a href="/rank-cluster" class="text-blue-400 underline ml-1">Adjust clustering manually</a>
+    </p>
+</div>
+{% endif %}
+
 <!-- Synthesis and Gaps -->
 {% include "components/report_content.html" %}
 

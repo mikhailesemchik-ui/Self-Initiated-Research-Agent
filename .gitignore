@@ -1,15 +1,19 @@
-# Python-generated files
+# =============================================================================
+# Self-Initiated Research Agent - .gitignore
+# =============================================================================
+
+# =============================================================================
+# Python
+# =============================================================================
 __pycache__/
-*.py[oc]
 *.py[cod]
 *$py.class
 *.so
 .Python
 build/
-dist/
-wheels/
-*.egg-info
 develop-eggs/
+dist/
+downloads/
 eggs/
 .eggs/
 lib/
@@ -17,56 +21,153 @@ lib64/
 parts/
 sdist/
 var/
+wheels/
+*.egg-info/
 .installed.cfg
 *.egg
 MANIFEST
 
-# Virtual environments
-.venv
+# =============================================================================
+# Virtual Environments
+# =============================================================================
+.venv/
 venv/
 venv_linux/
 ENV/
 env/
+.env/
 
-# IDE
+# =============================================================================
+# IDE and Editors
+# =============================================================================
 .vscode/
 .idea/
+*.iml
 *.swp
 *.swo
+*.swn
 *~
+*.bak
+*.backup
+.project
+.pydevproject
+.settings/
+*.sublime-project
+*.sublime-workspace
 
-# Environment variables
+# =============================================================================
+# Environment and Secrets
+# =============================================================================
 .env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*credentials*.json
+*secrets*.json
+*service-account*.json
 
-# Runtime data (database and vector store)
+# =============================================================================
+# Runtime Data
+# =============================================================================
 data/
 *.db
 *.sqlite
 *.sqlite3
 chroma/
 
-# Testing
+# =============================================================================
+# Testing and Coverage
+# =============================================================================
 .coverage
+.coverage.*
 htmlcov/
 .pytest_cache/
 .tox/
+.nox/
 .hypothesis/
+*.cover
+*.py,cover
 
-# Jupyter
-.ipynb_checkpoints
+# Playwright
+playwright-report/
+test-results/
+playwright/.cache/
 
-# OS
+# =============================================================================
+# Linting and Type Checking
+# =============================================================================
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.ruff_cache/
+.pylint.d/
+
+# =============================================================================
+# Jupyter Notebooks
+# =============================================================================
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# =============================================================================
+# Node.js (for Playwright)
+# =============================================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# =============================================================================
+# OS Generated Files
+# =============================================================================
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
 Thumbs.db
+Desktop.ini
+*.lnk
 
+# =============================================================================
 # Logs
+# =============================================================================
 *.log
+logs/
+*.log.*
 
-# Exports
+# =============================================================================
+# Exports and Generated Reports
+# =============================================================================
 exports/
 *.pdf
 
-# Internal development docs (not for public repo)
+# =============================================================================
+# AI Assistant / Development Notes (local only)
+# =============================================================================
+.claude/
+.mcp.json
 CLAUDE.md
 PLan.md
+AGENTS.md
+Bugs_to_fix.md
+Important_bug_to_fix/
+frontend_design/
+
+# Accidental Windows file
+nul
+
+# =============================================================================
+# Project-Specific Ignores
+# =============================================================================
+# Acceptance criteria (internal documentation)
 ACCEPTANCE.md
+
+# Temporary and backup files
+*.tmp
+*.temp
+*.orig

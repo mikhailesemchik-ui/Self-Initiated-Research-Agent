@@ -1,4 +1,8 @@
-{# Clarifying questions component #}
+{# HTMX FRAGMENT: Returned by /htmx/questions #}
+{# TARGET: #questions-container on clarify.html #}
+{# NO OOB UPDATES - Clarify page elements only #}
+{# SAFETY: This fragment contains no OOB swaps, only updates the questions container #}
+
 <form hx-post="/htmx/apply"
       hx-target="#apply-status"
       hx-indicator="#apply-loading"

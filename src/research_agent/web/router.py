@@ -23,6 +23,8 @@ from ..features.export import (
 )
 from ..features.ranking import PaperScorer
 from ..features.synthesis import find_research_gaps, generate_synthesis
+from ..models.cluster import TopicCluster
+from ..models.paper import ScoredPaper
 from .state import get_session_state, save_session_state
 
 logger = logging.getLogger(__name__)
@@ -148,6 +150,21 @@ async def htmx_search(
 ):
     """Execute search and return papers grid HTML fragment."""
     state = await get_session_state(request)
+
+    # CLEAR ALL DOWNSTREAM - Every search starts fresh pipeline
+    # This ensures no stale data persists when user searches again
+    logger.info("Clearing all downstream state for new search")
+    state.scored_papers = []
+    state.clusters = []
+    state.clarifying_questions = []
+    state.selected_answers = {}
+    state.refined_papers = []
+    state.synthesis = ""
+    state.gaps = ""
+    state.report_papers = []
+    state.report_clusters = []
+    state.completed_steps = []
+    state.current_step = 1
 
     # Update state with search params
     state.query = query
@@ -283,6 +300,20 @@ async def htmx_rank(
             '<div class="text-red-400">No papers to rank. Please search first.</div>'
         )
 
+    # R5: Clear refined_papers when re-ranking (invalidates Clarify filters)
+    # C1: Clear clarifying_questions and selected_answers (need new questions for new ranking)
+    # C-03/C-05 FIX: Clear clusters when re-ranking (invalidates stale clusters)
+    if state.refined_papers:
+        logger.info("Clearing refined_papers due to re-ranking")
+        state.refined_papers = []
+    if state.clarifying_questions:
+        logger.info("Clearing clarifying_questions due to re-ranking")
+        state.clarifying_questions = []
+        state.selected_answers = {}
+    if state.clusters:
+        logger.info("Clearing clusters due to re-ranking")
+        state.clusters = []
+
     # Update weights in state
     state.weight_rel = weight_rel
     state.weight_recency = weight_recency
@@ -325,6 +356,7 @@ async def htmx_rank(
             "request": request,
             "scored_papers": state.scored_papers,  # Use sliced list, not full
             "top_k": top_k,
+            "enable_oob_update": True,  # Enable OOB swaps only for HTMX responses
         },
     )
 
@@ -364,6 +396,17 @@ async def htmx_cluster(
 
     state.clusters = clusters
 
+    # CLEAR DOWNSTREAM OF CLUSTER - Option A consistency
+    # Re-clustering invalidates questions, answers, refinements, and report
+    logger.info("Clearing downstream of cluster due to re-clustering")
+    state.clarifying_questions = []
+    state.selected_answers = {}
+    state.refined_papers = []
+    state.synthesis = ""
+    state.gaps = ""
+    state.report_papers = []
+    state.report_clusters = []
+
     # Mark step 2 complete
     if clusters:
         state.current_step = 3
@@ -381,6 +424,12 @@ async def htmx_cluster(
             "request": request,
             "clusters": clusters,
             "paper_titles": paper_titles,
+            # C-04 FIX: Pass info for OOB update of clustering button
+            "scored_papers_count": len(state.scored_papers),
+            "has_clusters": True,  # Just clustered, so always true
+            # BUG FIX: Dedicated flag for OOB update - prevents duplicate rendering
+            # when clusters_grid.html is included during server-side page load
+            "enable_oob_update": True,
         },
     )
 
@@ -403,6 +452,17 @@ async def htmx_questions(request: Request):
     )
 
     state.clarifying_questions = questions
+
+    # CLEAR DOWNSTREAM OF QUESTIONS - answers/refinements invalidated
+    # Regenerating questions means previous answers are no longer valid
+    logger.info("Clearing downstream of questions due to regeneration")
+    state.selected_answers = {}
+    state.refined_papers = []
+    state.synthesis = ""
+    state.gaps = ""
+    state.report_papers = []
+    state.report_clusters = []
+
     await save_session_state(request, state)
 
     if not questions:
@@ -447,8 +507,8 @@ async def htmx_apply_refinements(request: Request):
             'border-yellow-500/50 rounded-lg">'
             '<span class="material-icons text-yellow-400">warning</span>'
             '<p class="text-gray-300">No ranked papers available. '
-            'Please <a href="/rank-cluster" class="text-blue-400 underline">rank papers first</a>.</p>'
-            '</div>'
+            'Please <a href="/rank-cluster" class="text-blue-400 underline">'
+            'rank papers first</a>.</p></div>'
         )
 
     # Save selected answers to state for visual persistence
@@ -457,40 +517,97 @@ async def htmx_apply_refinements(request: Request):
     # Get refined filters using refine_query
     refined = refine_query(state.query, answers)
 
+    # CL-03 FIX: Log baseline paper set for debugging
+    logger.info(
+        f"Clarify refinements - starting with {len(state.scored_papers)} scored_papers, "
+        f"filters: {list(refined.keys())}"
+    )
+
     # Apply filters to get refined paper set for Report
     # Original scored_papers remain intact for Rank & Cluster page
     filtered_papers = list(state.scored_papers)
     original_count = len(state.scored_papers)
 
+    # Track filter effects for debugging
+    filter_log = []
+
     # Apply year filter
     if "year_min" in refined or "year_max" in refined:
         year_min = refined.get("year_min", 1900)
         year_max = refined.get("year_max", 2100)
+        before = len(filtered_papers)
         filtered_papers = [
             p for p in filtered_papers if year_min <= p.year <= year_max
         ]
+        filter_log.append(f"year({year_min}-{year_max}): {before}→{len(filtered_papers)}")
 
-    # Apply citation filter
+    # CL-03 FIX: Citation filter - allow papers with no citation data (None)
+    # arXiv papers often lack citation counts, so we can't filter them out
     if "min_citations" in refined:
         min_citations = refined["min_citations"]
+        before = len(filtered_papers)
+        # Count papers with missing citation data
+        missing_citations = sum(1 for p in filtered_papers if p.citations is None)
         filtered_papers = [
-            p for p in filtered_papers if (p.citations or 0) >= min_citations
+            p for p in filtered_papers
+            if p.citations is None or p.citations >= min_citations
         ]
+        filter_log.append(
+            f"citations(>={min_citations}): {before}→{len(filtered_papers)} "
+            f"({missing_citations} papers have no citation data - kept)"
+        )
 
     # Apply source filter
     if "sources" in refined:
         allowed_sources = refined["sources"]
+        before = len(filtered_papers)
         filtered_papers = [
             p for p in filtered_papers if p.source in allowed_sources
         ]
+        filter_log.append(f"sources({allowed_sources}): {before}→{len(filtered_papers)}")
 
-    # Apply topic filter (search in title/abstract)
+    # CL-03 FIX: Topic filter - use keyword matching instead of exact substring
+    # Split topic into words and match ANY keyword in title/abstract
     if "topic_filter" in refined:
         topic = refined["topic_filter"].lower()
-        filtered_papers = [
-            p for p in filtered_papers
-            if topic in p.title.lower() or topic in (p.abstract or "").lower()
-        ]
+        # Split into meaningful keywords (3+ chars to avoid noise)
+        topic_keywords = [kw for kw in topic.split() if len(kw) >= 3]
+        before = len(filtered_papers)
+
+        if topic_keywords:
+            matched_keywords = {}  # Track which keywords matched for logging
+            new_filtered = []
+            for p in filtered_papers:
+                title_lower = p.title.lower()
+                abstract_lower = (p.abstract or "").lower()
+                matching = [
+                    kw for kw in topic_keywords
+                    if kw in title_lower or kw in abstract_lower
+                ]
+                if matching:
+                    new_filtered.append(p)
+                    for kw in matching:
+                        matched_keywords[kw] = matched_keywords.get(kw, 0) + 1
+
+            filtered_papers = new_filtered
+            filter_log.append(
+                f"topic(keywords={topic_keywords}): {before}→{len(filtered_papers)}, "
+                f"matched: {matched_keywords}"
+            )
+        else:
+            filter_log.append(f"topic('{topic}'): skipped (no keywords >=3 chars)")
+
+    # Log all filter effects
+    for log_entry in filter_log:
+        logger.info(f"Clarify filter: {log_entry}")
+
+    # CLEAR REPORT ARTIFACTS - refinements changed
+    # Changing filters means previous report is based on different paper set
+    logger.info("Clearing report artifacts due to new refinements")
+    state.synthesis = ""
+    state.gaps = ""
+    state.report_papers = []
+    state.report_clusters = []
 
     # Store filtered papers for Report (original scored_papers stay intact)
     state.refined_papers = filtered_papers
@@ -525,13 +642,46 @@ async def htmx_apply_refinements(request: Request):
         )
 
 
+@router.post("/htmx/reset-answers", response_class=HTMLResponse)
+async def htmx_reset_answers(request: Request):
+    """C2: Reset clarify answers and refined papers."""
+    state = await get_session_state(request)
+
+    # Clear answers and filtered papers
+    state.selected_answers = {}
+    state.refined_papers = []
+
+    await save_session_state(request, state)
+
+    return HTMLResponse(
+        '<div class="flex items-center gap-3 p-3 bg-blue-900/30 border '
+        'border-blue-500/50 rounded-lg">'
+        '<span class="material-icons text-blue-400">check_circle</span>'
+        '<p class="text-gray-300">Answers reset. Re-select your preferences and apply again.</p>'
+        '</div>'
+    )
+
+
 @router.post("/htmx/generate", response_class=HTMLResponse)
 async def htmx_generate_report(request: Request):
     """Generate report and return synthesis/gaps HTML fragment."""
     state = await get_session_state(request)
 
+    # P1 DIAGNOSTIC: Log state of paper collections to diagnose desync issues
+    scored_count = len(state.scored_papers) if state.scored_papers else 0
+    refined_count = len(state.refined_papers) if state.refined_papers else 0
+    papers_count = len(state.papers) if state.papers else 0
+    logger.info(
+        f"Report generation - scored_papers: {scored_count}, "
+        f"refined_papers: {refined_count}, papers: {papers_count}"
+    )
+
     # Use refined_papers if Clarify was used, otherwise scored_papers
     papers_for_report = state.refined_papers if state.refined_papers else state.scored_papers
+    logger.info(
+        f"Papers selected for report: {len(papers_for_report) if papers_for_report else 0} "
+        f"(source: {'refined_papers' if state.refined_papers else 'scored_papers'})"
+    )
 
     if not papers_for_report:
         return HTMLResponse(
@@ -539,13 +689,19 @@ async def htmx_generate_report(request: Request):
             'Please rank papers first or adjust Clarify filters.</div>'
         )
 
+    # P2: Track if we auto-cluster
+    auto_clustered = False
+    auto_cluster_count = 0
+
     # Auto-cluster if we have enough papers but no clusters yet
     if not state.clusters and len(papers_for_report) >= 3:
         try:
             clusterer = PaperClusterer()
             paper_ids = [p.paper_id for p in papers_for_report]
             state.clusters = clusterer.cluster_papers(paper_ids, state.query)
-            logger.info(f"Auto-clustered into {len(state.clusters)} clusters")
+            auto_clustered = True
+            auto_cluster_count = len(state.clusters)
+            logger.info(f"Auto-clustered into {auto_cluster_count} clusters")
         except Exception as e:
             logger.warning(f"Auto-clustering failed: {e}")
             # Continue without clusters
@@ -575,7 +731,16 @@ async def htmx_generate_report(request: Request):
     if 4 not in state.completed_steps:
         state.completed_steps.append(4)
 
+    # RP-05 FIX: Track papers/clusters used for this report (for correct export)
+    state.report_papers = papers_for_report
+    state.report_clusters = state.clusters.copy() if state.clusters else []
+    logger.info(
+        f"Set report context: {len(state.report_papers)} papers, "
+        f"{len(state.report_clusters)} clusters"
+    )
+
     # Add to run history with unique ID for restoration
+    # RP-05 FIX: Store papers_data and clusters_data for full context restoration
     run_id = str(uuid.uuid4())[:8]
     state.run_history.insert(
         0,
@@ -588,6 +753,9 @@ async def htmx_generate_report(request: Request):
             "preview": synthesis[:200] + "..." if len(synthesis) > 200 else synthesis,
             "synthesis": synthesis,
             "gaps": gaps,
+            # RP-05 FIX: Store full paper/cluster data for restore
+            "papers_data": [p.model_dump(mode="json") for p in papers_for_report],
+            "clusters_data": [c.model_dump(mode="json") for c in state.clusters],
         },
     )
     # Keep only last 5 runs (with full content, limit to avoid session bloat)
@@ -602,6 +770,8 @@ async def htmx_generate_report(request: Request):
             "synthesis": synthesis,
             "gaps": gaps,
             "run_history": state.run_history,
+            "auto_clustered": auto_clustered,
+            "auto_cluster_count": auto_cluster_count,
         },
     )
 
@@ -614,6 +784,15 @@ async def htmx_export(request: Request, fmt: str):
     if not state.synthesis:
         return HTMLResponse('<div class="text-red-400">No report to export.</div>')
 
+    # RP-05 FIX: Use report_papers/report_clusters (papers that generated current report)
+    # Fall back to scored_papers if report_papers is empty (legacy sessions)
+    export_papers = state.report_papers if state.report_papers else state.scored_papers
+    export_clusters = state.report_clusters if state.report_clusters else state.clusters
+    logger.info(
+        f"Export using {len(export_papers)} papers, {len(export_clusters)} clusters "
+        f"(source: {'report_papers' if state.report_papers else 'scored_papers'})"
+    )
+
     if fmt == "md":
         with tempfile.NamedTemporaryFile(
             mode="w", suffix=".md", delete=False, encoding="utf-8"
@@ -621,8 +800,8 @@ async def htmx_export(request: Request, fmt: str):
             output_path = tmp.name
 
         file_path = export_synthesis_to_markdown(
-            scored_papers=state.scored_papers,
-            clusters=state.clusters,
+            scored_papers=export_papers,  # RP-05 FIX: use report papers
+            clusters=export_clusters,  # RP-05 FIX: use report clusters
             query=state.query,
             synthesis=state.synthesis,
             gaps=state.gaps,
@@ -646,7 +825,7 @@ async def htmx_export(request: Request, fmt: str):
             output_path = tmp.name
 
         file_path = export_scored_papers_to_csv(
-            scored_papers=state.scored_papers,
+            scored_papers=export_papers,  # RP-05 FIX: use report papers
             output_path=output_path,
             query=state.query,
             year_min=state.year_min,
@@ -669,8 +848,8 @@ async def htmx_export(request: Request, fmt: str):
 
         try:
             file_path = export_synthesis_to_pdf(
-                scored_papers=state.scored_papers,
-                clusters=state.clusters,
+                scored_papers=export_papers,  # RP-05 FIX: use report papers
+                clusters=export_clusters,  # RP-05 FIX: use report clusters
                 query=state.query,
                 synthesis=state.synthesis,
                 gaps=state.gaps,
@@ -716,6 +895,22 @@ async def htmx_restore_report(request: Request, run_id: str):
     # Restore synthesis and gaps to current state
     state.synthesis = report.get("synthesis", "")
     state.gaps = report.get("gaps", "")
+
+    # RP-05/RP-03 FIX: Restore papers and clusters from run_history for correct export
+    if "papers_data" in report:
+        state.report_papers = [ScoredPaper(**p) for p in report["papers_data"]]
+        logger.info(f"Restored {len(state.report_papers)} papers from report history")
+    else:
+        # Legacy report without papers_data - clear to prevent wrong export
+        state.report_papers = []
+        logger.warning("Restored report has no papers_data - export will use current session")
+
+    if "clusters_data" in report:
+        state.report_clusters = [TopicCluster(**c) for c in report["clusters_data"]]
+        logger.info(f"Restored {len(state.report_clusters)} clusters from report history")
+    else:
+        state.report_clusters = []
+
     await save_session_state(request, state)
 
     # Get counts from the restored report for status banner

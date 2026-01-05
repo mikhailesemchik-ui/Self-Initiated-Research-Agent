@@ -1,10 +1,22 @@
-{# Ranked papers table component #}
+{# HTMX FRAGMENT: Returned by /htmx/rank #}
+{# TARGET: #ranked-papers-container on rank_cluster.html #}
+{# OOB UPDATES: #clustering-section, #clusters-container (ONLY when enable_oob_update=True) #}
+{# SAFETY: enable_oob_update is passed ONLY from HTMX endpoints, never page renders #}
+{# This prevents duplicate IDs during server-side page load (variable leak bug fix) #}
 
-{# Out-of-band update for clustering section - enables clustering after ranking #}
-<div id="clustering-section" hx-swap-oob="innerHTML" class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
+{% if enable_oob_update %}
+{# C-05 FIX: Out-of-band update for clustering section - use outerHTML for complete replacement #}
+<div id="clustering-section" hx-swap-oob="outerHTML" class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
     {% set scored_papers_count = scored_papers|length if scored_papers else 0 %}
+    {% set has_clusters = false %}{# Always false after re-ranking - clusters are cleared #}
     {% include "components/clustering_form.html" %}
 </div>
+
+{# C-03/C-05 FIX: Clear clusters when re-ranking (OOB swap to empty container) #}
+<div id="clusters-container" hx-swap-oob="outerHTML" class="mt-8">
+    {# Empty - clusters cleared on re-rank #}
+</div>
+{% endif %}
 
 <div class="mt-6">
     <div class="flex items-center justify-between mb-4">

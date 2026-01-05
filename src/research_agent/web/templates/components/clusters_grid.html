@@ -1,4 +1,16 @@
-{# Clusters grid component #}
+{# HTMX FRAGMENT: Returned by /htmx/cluster #}
+{# TARGET: #clusters-container on rank_cluster.html #}
+{# OOB UPDATE: #clustering-section (ONLY when enable_oob_update=True) #}
+{# SAFETY: enable_oob_update is passed ONLY from HTMX endpoints, never page renders #}
+{# This prevents duplicate rendering during server-side page load (variable leak bug fix) #}
+
+{# C-04 FIX: OOB update for clustering section - show "Refresh Clusters" button after clustering #}
+{% if enable_oob_update %}
+<div id="clustering-section" hx-swap-oob="outerHTML" class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
+    {% include "components/clustering_form.html" %}
+</div>
+{% endif %}
+
 <div class="mt-6">
     <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-semibold text-white">Identified Clusters</h3>

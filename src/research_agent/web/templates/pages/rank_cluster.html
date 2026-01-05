@@ -33,6 +33,24 @@
               hx-indicator="#rank-loading"
               hx-swap="innerHTML">
 
+            <!-- Weight Total Display and Validation -->
+            <div id="weight-validation" class="mb-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm text-gray-400">Total:</span>
+                    <span id="weight-total" class="text-sm font-semibold text-white">100%</span>
+                </div>
+                <div id="weight-error" class="hidden flex items-center gap-2">
+                    <span class="material-icons text-red-400 text-sm">error</span>
+                    <span class="text-sm text-red-400">Weights must sum to 100%</span>
+                    <button type="button"
+                            id="normalize-btn"
+                            onclick="normalizeWeights()"
+                            class="ml-2 px-3 py-1 bg-yellow-600/50 hover:bg-yellow-600/70 text-yellow-200 rounded text-xs font-medium transition-colors">
+                        Normalize to 100%
+                    </button>
+                </div>
+            </div>
+
             <!-- Weight Sliders -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <!-- Relevance Weight -->
@@ -45,10 +63,10 @@
                            id="weight_rel"
                            min="0"
                            max="1"
-                           step="0.1"
+                           step="0.05"
                            value="{{ state.weight_rel }}"
                            class="w-full"
-                           oninput="document.getElementById('weight_rel_value').textContent = Math.round(this.value * 100) + '%'"/>
+                           oninput="document.getElementById('weight_rel_value').textContent = Math.round(this.value * 100) + '%'; validateWeights();"/>
                     <p class="text-xs text-gray-400 mt-1">How well papers match your query</p>
                 </div>
 
@@ -62,10 +80,10 @@
                            id="weight_recency"
                            min="0"
                            max="1"
-                           step="0.1"
+                           step="0.05"
                            value="{{ state.weight_recency }}"
                            class="w-full"
-                           oninput="document.getElementById('weight_recency_value').textContent = Math.round(this.value * 100) + '%'"/>
+                           oninput="document.getElementById('weight_recency_value').textContent = Math.round(this.value * 100) + '%'; validateWeights();"/>
                     <p class="text-xs text-gray-400 mt-1">Prefer newer publications</p>
                 </div>
 
@@ -79,10 +97,10 @@
                            id="weight_cite"
                            min="0"
                            max="1"
-                           step="0.1"
+                           step="0.05"
                            value="{{ state.weight_cite }}"
                            class="w-full"
-                           oninput="document.getElementById('weight_cite_value').textContent = Math.round(this.value * 100) + '%'"/>
+                           oninput="document.getElementById('weight_cite_value').textContent = Math.round(this.value * 100) + '%'; validateWeights();"/>
                     <p class="text-xs text-gray-400 mt-1">Prefer highly-cited papers</p>
                 </div>
             </div>
@@ -130,13 +148,15 @@
                        min="5"
                        max="100"
                        value="{{ state.top_k }}"
-                       class="w-32 px-3 py-2 bg-gray-800/50 border border-blue-500/50 rounded-lg text-white focus:ring-2 focus:ring-blue-500"/>
+                       class="w-32 px-3 py-2 bg-gray-800/50 border border-blue-500/50 rounded-lg text-white focus:ring-2 focus:ring-blue-500"
+                       oninput="checkRankingDirty()"/>
                 <p class="text-xs text-gray-400 mt-1">Number of top papers to keep after ranking</p>
             </div>
 
             <!-- Rank Button -->
             <button type="submit"
-                    class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20"
+                    id="rank-btn"
+                    class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
                     {% if not state.papers %}disabled{% endif %}>
                 <span class="material-icons">analytics</span>
                 <span>Rank Papers</span>
@@ -156,6 +176,7 @@
     <!-- Clustering Section -->
     <div id="clustering-section" class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
         {% set scored_papers_count = state.scored_papers|length if state.scored_papers else 0 %}
+        {% set has_clusters = state.clusters|length > 0 if state.clusters else false %}
         {% include "components/clustering_form.html" %}
     </div>
 
@@ -169,6 +190,23 @@
 </div>
 
 <script>
+// Define known presets for matching
+const PRESETS = {
+    balanced: { rel: 0.6, recency: 0.2, cite: 0.2 },
+    freshness: { rel: 0.4, recency: 0.5, cite: 0.1 },
+    academic: { rel: 0.3, recency: 0.2, cite: 0.5 },
+    exploratory: { rel: 0.5, recency: 0.3, cite: 0.2 }
+};
+
+// R4: Track last-ranked parameters to detect dirty state
+let lastRankedParams = {
+    rel: {{ state.weight_rel }},
+    recency: {{ state.weight_recency }},
+    cite: {{ state.weight_cite }},
+    topK: {{ state.top_k }},
+    hasRanked: {{ 'true' if state.scored_papers else 'false' }}
+};
+
 function setPreset(rel, recency, cite, name, button) {
     // Update slider values
     document.getElementById('weight_rel').value = rel;
@@ -190,9 +228,184 @@ function setPreset(rel, recency, cite, name, button) {
 
     // Update current preset label
     document.getElementById('current-preset').textContent = name ? 'Current: ' + name : '';
+
+    // Re-validate after preset change
+    validateWeights();
 }
 
-// Check for default preset on page load
+// R2: Update preset indicator when sliders are manually changed
+function updatePresetIndicator(rel, recency, cite) {
+    // Clear all preset button highlights
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.remove('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-gray-900');
+    });
+
+    // Check if current values match any preset (within floating-point tolerance)
+    const tolerance = 0.001;
+    let matchedPreset = null;
+
+    for (const [name, values] of Object.entries(PRESETS)) {
+        if (Math.abs(rel - values.rel) < tolerance &&
+            Math.abs(recency - values.recency) < tolerance &&
+            Math.abs(cite - values.cite) < tolerance) {
+            matchedPreset = name;
+            break;
+        }
+    }
+
+    if (matchedPreset) {
+        // Highlight matching preset button
+        const btn = document.querySelector(`[data-preset="${matchedPreset}"]`);
+        if (btn) {
+            btn.classList.add('ring-2', 'ring-white', 'ring-offset-2', 'ring-offset-gray-900');
+        }
+        // Capitalize first letter for display
+        const displayName = matchedPreset.charAt(0).toUpperCase() + matchedPreset.slice(1);
+        document.getElementById('current-preset').textContent = 'Current: ' + displayName;
+    } else {
+        // No preset matches - show "Custom"
+        document.getElementById('current-preset').textContent = 'Current: Custom';
+    }
+}
+
+// R1: Validate weights sum to 100%
+function validateWeights() {
+    const rel = parseFloat(document.getElementById('weight_rel').value);
+    const recency = parseFloat(document.getElementById('weight_recency').value);
+    const cite = parseFloat(document.getElementById('weight_cite').value);
+    const total = rel + recency + cite;
+
+    // Use 1e-9 tolerance - STRICTER than backend's 1e-6 to account for
+    // any floating-point representation differences
+    const isValid = Math.abs(total - 1.0) < 1e-9;
+
+    // Update total display
+    document.getElementById('weight-total').textContent = Math.round(total * 100) + '%';
+
+    // Update total color based on validity
+    const totalEl = document.getElementById('weight-total');
+    if (isValid) {
+        totalEl.classList.remove('text-red-400');
+        totalEl.classList.add('text-white');
+    } else {
+        totalEl.classList.remove('text-white');
+        totalEl.classList.add('text-red-400');
+    }
+
+    // Show/hide error message and normalize button
+    document.getElementById('weight-error').classList.toggle('hidden', isValid);
+
+    // Enable/disable rank button (only if papers exist)
+    const rankBtn = document.getElementById('rank-btn');
+    const hasPapers = {{ 'true' if state.papers else 'false' }};
+    rankBtn.disabled = !isValid || !hasPapers;
+
+    // R2: Update preset indicator
+    updatePresetIndicator(rel, recency, cite);
+
+    // R4: Check if ranking is dirty after weight change
+    checkRankingDirty();
+
+    return isValid;
+}
+
+// R4: Check if ranking parameters have changed (dirty state)
+function checkRankingDirty() {
+    if (!lastRankedParams.hasRanked) {
+        // No ranking yet - no dirty state possible
+        return false;
+    }
+
+    const rel = parseFloat(document.getElementById('weight_rel').value);
+    const recency = parseFloat(document.getElementById('weight_recency').value);
+    const cite = parseFloat(document.getElementById('weight_cite').value);
+    const topK = parseInt(document.getElementById('top_k').value);
+
+    const tolerance = 0.001;
+    const isDirty = (
+        Math.abs(rel - lastRankedParams.rel) > tolerance ||
+        Math.abs(recency - lastRankedParams.recency) > tolerance ||
+        Math.abs(cite - lastRankedParams.cite) > tolerance ||
+        topK !== lastRankedParams.topK
+    );
+
+    // Update UI based on dirty state
+    const clusterBtn = document.getElementById('cluster-btn');
+    const readyStatus = document.getElementById('cluster-status-ready');
+    const dirtyStatus = document.getElementById('cluster-status-dirty');
+
+    if (clusterBtn) {
+        clusterBtn.disabled = isDirty;
+    }
+    if (readyStatus && dirtyStatus) {
+        readyStatus.classList.toggle('hidden', isDirty);
+        dirtyStatus.classList.toggle('hidden', !isDirty);
+    }
+
+    return isDirty;
+}
+
+// R1: Normalize weights using integer arithmetic for safety
+function normalizeWeights() {
+    const rel = parseFloat(document.getElementById('weight_rel').value);
+    const recency = parseFloat(document.getElementById('weight_recency').value);
+    const cite = parseFloat(document.getElementById('weight_cite').value);
+    const total = rel + recency + cite;
+
+    if (total <= 0) return;
+
+    // SAFE NORMALIZATION using integer arithmetic
+    // R3: With step=0.05, we work in units of 20 (0-20 representing 0.0-1.0)
+    const SCALE = 20;
+
+    // Calculate proportional integer values
+    let intRel = Math.round((rel / total) * SCALE);
+    let intRecency = Math.round((recency / total) * SCALE);
+
+    // CRITICAL: Third value is computed as remainder to GUARANTEE exact sum
+    let intCite = SCALE - intRel - intRecency;
+
+    // Handle edge case where third value is negative
+    if (intCite < 0) {
+        if (intRel >= intRecency) {
+            intRel += intCite;
+        } else {
+            intRecency += intCite;
+        }
+        intCite = 0;
+
+        if (intRel < 0) {
+            intRecency += intRel;
+            intRel = 0;
+        } else if (intRecency < 0) {
+            intRel += intRecency;
+            intRecency = 0;
+        }
+
+        intCite = SCALE - intRel - intRecency;
+    }
+
+    // Clamp all to valid range [0, SCALE]
+    intRel = Math.max(0, Math.min(SCALE, intRel));
+    intRecency = Math.max(0, Math.min(SCALE, intRecency));
+    intCite = Math.max(0, Math.min(SCALE, intCite));
+
+    // Convert back to decimals
+    const newRel = intRel / SCALE;
+    const newRecency = intRecency / SCALE;
+    const newCite = intCite / SCALE;
+
+    // VERIFY: Log if sum isn't exactly 1.0
+    const finalSum = newRel + newRecency + newCite;
+    if (Math.abs(finalSum - 1.0) > 1e-9) {
+        console.error('Normalization failed: sum =', finalSum);
+        return;
+    }
+
+    setPreset(newRel, newRecency, newCite, 'Custom', null);
+}
+
+// Check for default preset and validate on page load
 document.addEventListener('DOMContentLoaded', function() {
     const rel = parseFloat(document.getElementById('weight_rel').value);
     const recency = parseFloat(document.getElementById('weight_recency').value);
@@ -207,7 +420,34 @@ document.addEventListener('DOMContentLoaded', function() {
         setPreset(0.3, 0.2, 0.5, 'Academic', document.querySelector('[data-preset="academic"]'));
     } else if (rel === 0.5 && recency === 0.3 && cite === 0.2) {
         setPreset(0.5, 0.3, 0.2, 'Exploratory', document.querySelector('[data-preset="exploratory"]'));
+    } else {
+        // Custom weights - just validate
+        validateWeights();
     }
+
+    // R4: Listen for successful ranking to update lastRankedParams
+    document.body.addEventListener('htmx:afterRequest', function(event) {
+        // Check if this was a ranking request
+        if (event.detail.pathInfo && event.detail.pathInfo.requestPath === '/htmx/rank') {
+            if (event.detail.successful) {
+                // Update last-ranked parameters
+                lastRankedParams.rel = parseFloat(document.getElementById('weight_rel').value);
+                lastRankedParams.recency = parseFloat(document.getElementById('weight_recency').value);
+                lastRankedParams.cite = parseFloat(document.getElementById('weight_cite').value);
+                lastRankedParams.topK = parseInt(document.getElementById('top_k').value);
+                lastRankedParams.hasRanked = true;
+
+                // Clear dirty state UI
+                const clusterBtn = document.getElementById('cluster-btn');
+                const readyStatus = document.getElementById('cluster-status-ready');
+                const dirtyStatus = document.getElementById('cluster-status-dirty');
+
+                if (clusterBtn) clusterBtn.disabled = false;
+                if (readyStatus) readyStatus.classList.remove('hidden');
+                if (dirtyStatus) dirtyStatus.classList.add('hidden');
+            }
+        }
+    });
 });
 </script>
 {% endblock %}

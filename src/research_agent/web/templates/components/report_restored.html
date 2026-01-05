@@ -1,7 +1,7 @@
 {# Restored report component - includes OOB update for status banner #}
 
-{# Out-of-band update for status banner with restored report's counts #}
-<div id="report-status-banner" hx-swap-oob="innerHTML" class="mb-6">
+{# C-05 FIX: Out-of-band update for status banner - use outerHTML for complete replacement #}
+<div id="report-status-banner" hx-swap-oob="outerHTML" class="mb-6">
     {% include "components/report_status.html" %}
 </div>
 

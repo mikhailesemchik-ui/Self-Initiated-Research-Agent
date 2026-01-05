@@ -1,5 +1,15 @@
 /* Custom styles for Research Agent frontend */
 
+/* Hide scrollbar but keep scroll functionality */
+.scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+    display: none;
+}
+
 /* Glow border effect */
 .glow-border {
     box-shadow: 0 0 10px 1px rgba(59, 130, 246, 0.3);

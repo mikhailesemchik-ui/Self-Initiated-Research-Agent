@@ -31,6 +31,9 @@ class SessionState:
     selected_answers: dict[str, str] = field(default_factory=dict)
     synthesis: str = ""
     gaps: str = ""
+    # RP-05 FIX: Track papers/clusters used for current report (for correct export)
+    report_papers: list[ScoredPaper] = field(default_factory=list)
+    report_clusters: list[TopicCluster] = field(default_factory=list)
     weight_rel: float = 0.6
     weight_recency: float = 0.2
     weight_cite: float = 0.2
@@ -55,6 +58,8 @@ class SessionState:
             "selected_answers": self.selected_answers,
             "synthesis": self.synthesis,
             "gaps": self.gaps,
+            "report_papers": [rp.model_dump(mode="json") for rp in self.report_papers],
+            "report_clusters": [rc.model_dump(mode="json") for rc in self.report_clusters],
             "weight_rel": self.weight_rel,
             "weight_recency": self.weight_recency,
             "weight_cite": self.weight_cite,
@@ -81,6 +86,9 @@ class SessionState:
         state.selected_answers = data.get("selected_answers", {})
         state.synthesis = data.get("synthesis", "")
         state.gaps = data.get("gaps", "")
+        # RP-05 FIX: Restore report papers/clusters for correct export
+        state.report_papers = [ScoredPaper(**rp) for rp in data.get("report_papers", [])]
+        state.report_clusters = [TopicCluster(**rc) for rc in data.get("report_clusters", [])]
         state.weight_rel = data.get("weight_rel", 0.6)
         state.weight_recency = data.get("weight_recency", 0.2)
         state.weight_cite = data.get("weight_cite", 0.2)
@@ -102,6 +110,8 @@ class SessionState:
         self.selected_answers = {}
         self.synthesis = ""
         self.gaps = ""
+        self.report_papers = []
+        self.report_clusters = []
         self.source_status = {}
 
 

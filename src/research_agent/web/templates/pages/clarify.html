@@ -21,17 +21,42 @@
         {% endif %}
     </div>
 
-    <!-- Load Questions Button -->
-    <button hx-get="/htmx/questions"
-            hx-target="#questions-container"
-            hx-indicator="#questions-loading"
-            hx-swap="innerHTML"
-            class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20 mb-6"
-            {% if not state.scored_papers %}disabled{% endif %}>
-        <span class="material-icons">help_outline</span>
-        <span>Load Clarifying Questions</span>
-        <span id="questions-loading" class="htmx-indicator material-icons animate-spin">sync</span>
-    </button>
+    <!-- Load/Refresh Questions Button -->
+    <div class="flex gap-3 mb-6">
+        <button hx-get="/htmx/questions"
+                hx-target="#questions-container"
+                hx-indicator="#questions-loading"
+                hx-swap="innerHTML"
+                class="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                {% if not state.scored_papers %}disabled{% endif %}>
+            <span class="material-icons">{% if state.clarifying_questions %}refresh{% else %}help_outline{% endif %}</span>
+            <span>{% if state.clarifying_questions %}Refresh Questions{% else %}Load Clarifying Questions{% endif %}</span>
+            <span id="questions-loading" class="htmx-indicator material-icons animate-spin">sync</span>
+        </button>
+
+        <!-- C2: Reset Answers Button (only shown if answers exist) -->
+        {% if state.selected_answers %}
+        <button hx-post="/htmx/reset-answers"
+                hx-target="#refinement-status"
+                hx-indicator="#reset-loading"
+                hx-swap="innerHTML"
+                class="flex items-center justify-center gap-2 px-6 py-3 bg-yellow-700/50 hover:bg-yellow-700/70 text-yellow-200 font-semibold rounded-lg transition-colors">
+            <span class="material-icons">restart_alt</span>
+            <span>Reset Answers</span>
+            <span id="reset-loading" class="htmx-indicator material-icons animate-spin">sync</span>
+        </button>
+        {% endif %}
+    </div>
+
+    <!-- Refinement Status Container -->
+    <div id="refinement-status" class="mb-6">
+        {% if state.refined_papers is defined and state.refined_papers|length > 0 %}
+        <div class="flex items-center gap-3 p-3 bg-blue-900/30 border border-blue-500/50 rounded-lg">
+            <span class="material-icons text-blue-400">filter_alt</span>
+            <p class="text-gray-300">{{ state.refined_papers|length }} papers currently filtered for report.</p>
+        </div>
+        {% endif %}
+    </div>
 
     <!-- Questions Container -->
     <div id="questions-container">

@@ -7,13 +7,22 @@
     </div>
     <div class="flex flex-wrap gap-2">
         {% for source, status in source_status.items() %}
-        {# Improve S2/OpenAlex messaging #}
-        {% set display_source = source|upper if source == 's2' else source|capitalize %}
+        {# S-03 FIX: Improve S2/OpenAlex messaging for clarity #}
+        {% if source == 's2' %}
+            {% set display_source = 'Semantic Scholar' %}
+        {% elif source == 'openalex' %}
+            {% set display_source = 'OpenAlex' %}
+        {% elif source == 'arxiv' %}
+            {% set display_source = 'arXiv' %}
+        {% else %}
+            {% set display_source = source|capitalize %}
+        {% endif %}
+
         {% set display_status = status %}
         {% if 'skipped' in status %}
-            {% set display_status = 'skipped (OpenAlex used instead)' %}
+            {% set display_status = 'skipped (using OpenAlex)' %}
         {% elif 'unavailable' in status and source == 's2' %}
-            {% set display_status = 'disabled (no API key)' %}
+            {% set display_status = 'disabled (no API key configured)' %}
         {% endif %}
 
         <div class="flex items-center gap-2 px-3 py-1.5 bg-gray-800/50 rounded-lg border

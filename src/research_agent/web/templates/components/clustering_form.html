@@ -10,9 +10,14 @@
     <p class="text-sm text-gray-300">Rank papers first to enable clustering. Clustering groups similar papers by topic.</p>
 </div>
 {% else %}
-<div class="mb-4 flex items-center gap-3 p-3 bg-green-900/20 border border-green-500/30 rounded-lg">
+<div id="cluster-status-ready" class="mb-4 flex items-center gap-3 p-3 bg-green-900/20 border border-green-500/30 rounded-lg">
     <span class="material-icons text-green-400">check_circle</span>
     <p class="text-sm text-gray-300">{{ scored_papers_count }} ranked papers ready for clustering.</p>
+</div>
+<!-- R4: Warning shown when ranking parameters changed -->
+<div id="cluster-status-dirty" class="hidden mb-4 flex items-center gap-3 p-3 bg-orange-900/20 border border-orange-500/30 rounded-lg">
+    <span class="material-icons text-orange-400">sync_problem</span>
+    <p class="text-sm text-gray-300">Ranking parameters changed. Re-rank papers before clustering.</p>
 </div>
 {% endif %}
 
@@ -35,11 +40,13 @@
     </div>
 
     <button type="submit"
-            class="w-full flex items-center justify-center gap-2 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg
-                   {% if scored_papers_count > 0 %}bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 shadow-blue-500/20{% else %}bg-gray-700 cursor-not-allowed opacity-60{% endif %}"
+            id="cluster-btn"
+            class="w-full flex items-center justify-center gap-2 text-white font-semibold py-3 rounded-lg text-lg transition-all duration-300 ease-in-out shadow-lg disabled:opacity-50 disabled:cursor-not-allowed
+                   {% if scored_papers_count > 0 %}bg-gradient-to-r from-teal-600 to-blue-600 hover:from-teal-700 hover:to-blue-700 shadow-blue-500/20{% else %}bg-gray-700{% endif %}"
             {% if scored_papers_count == 0 %}disabled{% endif %}>
-        <span class="material-icons">auto_awesome</span>
-        <span>Cluster Papers</span>
+        <span class="material-icons">{% if has_clusters %}refresh{% else %}auto_awesome{% endif %}</span>
+        {# C-04 FIX: Dynamic button text based on existing clusters #}
+        <span>{% if has_clusters %}Refresh Clusters{% else %}Cluster Papers{% endif %}</span>
         <span id="cluster-loading" class="htmx-indicator material-icons animate-spin">sync</span>
     </button>
 </form>
