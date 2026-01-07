@@ -6,7 +6,18 @@ These tests verify keyword extraction and label generation from paper metadata.
 
 import pytest
 
-from ..labeler import extract_keywords, generate_cluster_label
+from ....models.cluster import TopicCluster
+from ..labeler import (
+    ACADEMIC_STOP_WORDS,
+    BASIC_STOP_WORDS,
+    STOP_WORDS,
+    XML_ARTIFACT_WORDS,
+    calculate_label_distinctiveness,
+    ensure_label_distinctiveness,
+    extract_keywords,
+    generate_cluster_label,
+    generate_cluster_label_tfidf,
+)
 
 
 class TestExtractKeywords:
@@ -200,3 +211,254 @@ class TestGenerateClusterLabel:
         words = label.split()
         for word in words:
             assert word[0].isupper()
+
+
+class TestStopWords:
+    """Test stopword lists coverage."""
+
+    def test_basic_stop_words_contains_common_words(self):
+        """Test that basic stopwords include common English words."""
+        common_words = {"the", "a", "an", "is", "are", "was", "be", "been", "and", "of"}
+        for word in common_words:
+            assert word in BASIC_STOP_WORDS
+
+    def test_academic_stop_words_contains_generic_terms(self):
+        """Test that academic stopwords include generic academic terms."""
+        generic_terms = {"paper", "study", "research", "approach", "method", "model"}
+        for term in generic_terms:
+            assert term in ACADEMIC_STOP_WORDS
+
+    def test_combined_stop_words_is_union(self):
+        """Test that STOP_WORDS is the union of basic, academic, and XML artifacts."""
+        assert STOP_WORDS == BASIC_STOP_WORDS | ACADEMIC_STOP_WORDS | XML_ARTIFACT_WORDS
+
+    def test_stop_words_are_lowercase(self):
+        """Test that all stopwords are lowercase."""
+        for word in STOP_WORDS:
+            assert word.islower(), f"Stopword '{word}' is not lowercase"
+
+
+class TestGenerateClusterLabelTfidf:
+    """Tests for TF-IDF based cluster label generation."""
+
+    @pytest.fixture
+    def ml_cluster_papers(self):
+        """Papers about machine learning."""
+        return [
+            {
+                "title": "BERT for Text Classification",
+                "abstract": "We use BERT model for text classification tasks.",
+            },
+            {
+                "title": "BERT Fine-tuning Strategies",
+                "abstract": "This paper explores BERT fine-tuning approaches.",
+            },
+        ]
+
+    @pytest.fixture
+    def physics_cluster_papers(self):
+        """Papers about physics."""
+        return [
+            {
+                "title": "Quantum Entanglement Experiments",
+                "abstract": "We study quantum entanglement in photonic systems.",
+            },
+            {
+                "title": "Quantum Computing Advances",
+                "abstract": "Recent advances in quantum computing hardware.",
+            },
+        ]
+
+    def test_tfidf_returns_label_string(self, ml_cluster_papers, physics_cluster_papers):
+        """Test that TF-IDF labeling returns a string."""
+        all_papers = ml_cluster_papers + physics_cluster_papers
+        label = generate_cluster_label_tfidf(ml_cluster_papers, all_papers)
+
+        assert isinstance(label, str)
+        assert len(label) > 0
+
+    def test_tfidf_identifies_distinctive_terms(
+        self, ml_cluster_papers, physics_cluster_papers
+    ):
+        """Test that TF-IDF identifies terms distinctive to the cluster."""
+        all_papers = ml_cluster_papers + physics_cluster_papers
+
+        ml_label = generate_cluster_label_tfidf(ml_cluster_papers, all_papers)
+        physics_label = generate_cluster_label_tfidf(physics_cluster_papers, all_papers)
+
+        # ML cluster should have BERT-related terms
+        assert "Bert" in ml_label or "bert" in ml_label.lower()
+
+        # Physics cluster should have quantum-related terms
+        assert "Quantum" in physics_label or "quantum" in physics_label.lower()
+
+    def test_tfidf_respects_max_label_words(self, ml_cluster_papers, physics_cluster_papers):
+        """Test that TF-IDF respects max_label_words parameter."""
+        all_papers = ml_cluster_papers + physics_cluster_papers
+        label = generate_cluster_label_tfidf(
+            ml_cluster_papers, all_papers, max_label_words=2
+        )
+
+        # Should have at most 2 terms (may be n-grams with spaces)
+        terms = label.split()
+        # Allow some flexibility for bigrams but should be reasonable
+        assert len(terms) <= 4  # 2 bigrams = 4 words max
+
+    def test_tfidf_falls_back_for_single_paper(self):
+        """Test fallback when not enough papers for IDF."""
+        papers = [{"title": "Machine Learning", "abstract": "A study."}]
+        label = generate_cluster_label_tfidf(papers, papers)
+
+        # Should still generate a label via fallback
+        assert label != ""
+        assert label != "Uncategorized" or len(papers[0]["title"].split()) < 3
+
+    def test_tfidf_empty_cluster_returns_uncategorized(self, physics_cluster_papers):
+        """Test that empty cluster returns Uncategorized."""
+        label = generate_cluster_label_tfidf([], physics_cluster_papers)
+        assert label == "Uncategorized"
+
+    def test_tfidf_filters_academic_stopwords(self):
+        """Test that TF-IDF filters out academic generic terms."""
+        papers = [
+            {
+                "title": "A Novel Model Approach for Transformer Classification",
+                "abstract": "We propose a new method using transformers.",
+            }
+        ]
+        all_papers = papers + [
+            {
+                "title": "Different Paper",
+                "abstract": "Something else entirely about biology.",
+            }
+        ]
+
+        label = generate_cluster_label_tfidf(papers, all_papers)
+
+        # Should not include academic generics
+        label_lower = label.lower()
+        assert "novel" not in label_lower
+        assert "propose" not in label_lower
+        assert "method" not in label_lower
+
+    def test_tfidf_title_case_output(self, ml_cluster_papers, physics_cluster_papers):
+        """Test that TF-IDF output is title-cased."""
+        all_papers = ml_cluster_papers + physics_cluster_papers
+        label = generate_cluster_label_tfidf(ml_cluster_papers, all_papers)
+
+        # Each word should start with uppercase
+        words = label.split()
+        for word in words:
+            assert word[0].isupper(), f"Word '{word}' is not title-cased"
+
+
+class TestEnsureLabelDistinctiveness:
+    """Tests for label distinctiveness enforcement."""
+
+    def test_unique_labels_unchanged(self):
+        """Test that clusters with unique labels are unchanged."""
+        clusters = [
+            TopicCluster(label="Machine Learning", paper_ids=["p1"], query="q"),
+            TopicCluster(label="Deep Learning", paper_ids=["p2"], query="q"),
+            TopicCluster(label="Neural Networks", paper_ids=["p3"], query="q"),
+        ]
+
+        result = ensure_label_distinctiveness(clusters)
+
+        assert len(result) == 3
+        assert result[0].label == "Machine Learning"
+        assert result[1].label == "Deep Learning"
+        assert result[2].label == "Neural Networks"
+
+    def test_duplicate_labels_get_suffix(self):
+        """Test that duplicate labels get numeric suffix."""
+        clusters = [
+            TopicCluster(label="Deep Learning", paper_ids=["p1"], query="q"),
+            TopicCluster(label="Deep Learning", paper_ids=["p2"], query="q"),
+            TopicCluster(label="Deep Learning", paper_ids=["p3"], query="q"),
+        ]
+
+        result = ensure_label_distinctiveness(clusters)
+
+        assert len(result) == 3
+        assert result[0].label == "Deep Learning"
+        assert result[1].label == "Deep Learning (2)"
+        assert result[2].label == "Deep Learning (3)"
+
+    def test_mixed_unique_and_duplicate(self):
+        """Test mix of unique and duplicate labels."""
+        clusters = [
+            TopicCluster(label="Unique One", paper_ids=["p1"], query="q"),
+            TopicCluster(label="Duplicate", paper_ids=["p2"], query="q"),
+            TopicCluster(label="Unique Two", paper_ids=["p3"], query="q"),
+            TopicCluster(label="Duplicate", paper_ids=["p4"], query="q"),
+        ]
+
+        result = ensure_label_distinctiveness(clusters)
+
+        assert result[0].label == "Unique One"
+        assert result[1].label == "Duplicate"
+        assert result[2].label == "Unique Two"
+        assert result[3].label == "Duplicate (2)"
+
+    def test_empty_list_returns_empty(self):
+        """Test that empty list returns empty."""
+        result = ensure_label_distinctiveness([])
+        assert result == []
+
+    def test_single_cluster_unchanged(self):
+        """Test that single cluster is unchanged."""
+        clusters = [TopicCluster(label="Only One", paper_ids=["p1"], query="q")]
+        result = ensure_label_distinctiveness(clusters)
+
+        assert len(result) == 1
+        assert result[0].label == "Only One"
+
+
+class TestCalculateLabelDistinctiveness:
+    """Tests for label distinctiveness score calculation."""
+
+    def test_all_unique_returns_one(self):
+        """Test that all unique labels return 1.0."""
+        clusters = [
+            TopicCluster(label="A", paper_ids=["p1"], query="q"),
+            TopicCluster(label="B", paper_ids=["p2"], query="q"),
+            TopicCluster(label="C", paper_ids=["p3"], query="q"),
+        ]
+
+        score = calculate_label_distinctiveness(clusters)
+        assert score == 1.0
+
+    def test_all_same_returns_inverse_count(self):
+        """Test that all same labels return 1/n."""
+        clusters = [
+            TopicCluster(label="Same", paper_ids=["p1"], query="q"),
+            TopicCluster(label="Same", paper_ids=["p2"], query="q"),
+            TopicCluster(label="Same", paper_ids=["p3"], query="q"),
+        ]
+
+        score = calculate_label_distinctiveness(clusters)
+        assert score == pytest.approx(1 / 3)
+
+    def test_half_unique_returns_half(self):
+        """Test that half unique labels return 0.5."""
+        clusters = [
+            TopicCluster(label="A", paper_ids=["p1"], query="q"),
+            TopicCluster(label="A", paper_ids=["p2"], query="q"),
+            TopicCluster(label="B", paper_ids=["p3"], query="q"),
+            TopicCluster(label="B", paper_ids=["p4"], query="q"),
+        ]
+
+        score = calculate_label_distinctiveness(clusters)
+        assert score == pytest.approx(0.5)
+
+    def test_empty_list_returns_one(self):
+        """Test that empty list returns 1.0."""
+        score = calculate_label_distinctiveness([])
+        assert score == 1.0
+
+    def test_single_cluster_returns_one(self):
+        """Test that single cluster returns 1.0."""
+        clusters = [TopicCluster(label="Only", paper_ids=["p1"], query="q")]
+        score = calculate_label_distinctiveness(clusters)
+        assert score == 1.0

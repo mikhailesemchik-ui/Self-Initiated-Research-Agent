@@ -66,6 +66,40 @@ class TestPageRoutes:
         assert "/about" in response.text
 
 
+class TestRelevanceGatingUI:
+    """Tests for relevance gating UI controls."""
+
+    def test_rank_page_has_relevance_controls(self, client):
+        """Test that rank page includes relevance gating controls."""
+        response = client.get("/rank-cluster")
+        assert response.status_code == 200
+
+        # Check for threshold controls
+        assert "enable_relevance_gate" in response.text
+        assert "relevance_hard_threshold" in response.text
+        assert "relevance_soft_threshold" in response.text
+        assert "Advanced: Relevance Gating" in response.text
+
+    def test_rank_page_has_threshold_sliders(self, client):
+        """Test that rank page has threshold slider inputs."""
+        response = client.get("/rank-cluster")
+        assert response.status_code == 200
+
+        # Check for slider input elements
+        assert 'name="relevance_hard_threshold"' in response.text
+        assert 'name="relevance_soft_threshold"' in response.text
+        assert 'type="range"' in response.text
+
+    def test_rank_page_default_thresholds(self, client):
+        """Test that default threshold values are displayed."""
+        response = client.get("/rank-cluster")
+        assert response.status_code == 200
+
+        # Default values: hard=0.25 (25%), soft=0.45 (45%)
+        assert "25%" in response.text
+        assert "45%" in response.text
+
+
 class TestStaticFiles:
     """Tests for static file serving."""
 

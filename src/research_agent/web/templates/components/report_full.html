@@ -14,6 +14,14 @@
 <!-- Synthesis and Gaps -->
 {% include "components/report_content.html" %}
 
+<!-- Export Warning for Legacy Reports -->
+{% if has_export_data is defined and not has_export_data %}
+<div class="mt-8 p-3 bg-amber-900/30 border border-amber-700 rounded-lg text-amber-300 text-sm flex items-center gap-2">
+    <span class="material-icons">warning</span>
+    This older report cannot be exported because it lacks stored data. Please regenerate the report.
+</div>
+{% endif %}
+
 <!-- Export Buttons -->
 <div class="mt-8 p-6 bg-gray-900/30 rounded-xl border border-gray-700">
     <h3 class="text-lg font-semibold text-white mb-4 flex items-center gap-2">
@@ -23,19 +31,22 @@
     <div class="flex flex-wrap gap-4">
         <button type="button"
                 onclick="downloadExport('md', 'research_report.md')"
-                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+                {% if has_export_data is defined and not has_export_data %}disabled{% endif %}
+                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-700">
             <span class="material-icons">description</span>
             Markdown
         </button>
         <button type="button"
                 onclick="downloadExport('csv', 'research_papers.csv')"
-                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+                {% if has_export_data is defined and not has_export_data %}disabled{% endif %}
+                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-700">
             <span class="material-icons">table_chart</span>
             CSV
         </button>
         <button type="button"
                 onclick="downloadExport('pdf', 'research_report.pdf')"
-                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors">
+                {% if has_export_data is defined and not has_export_data %}disabled{% endif %}
+                class="flex items-center gap-2 px-6 py-3 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-700">
             <span class="material-icons">picture_as_pdf</span>
             PDF
         </button>
@@ -54,12 +65,16 @@ async function downloadExport(format, filename) {
             credentials: 'include'
         });
 
-        if (!response.ok) {
+        // Check for error responses (non-200 or 200 without attachment)
+        const contentDisposition = response.headers.get('content-disposition');
+        if (!response.ok || !contentDisposition || !contentDisposition.includes('attachment')) {
+            // This is an error message, not a file download
             const text = await response.text();
-            statusDiv.innerHTML = '<div class="text-red-400">' + text + '</div>';
+            statusDiv.innerHTML = text;  // Server returns formatted HTML
             return;
         }
 
+        // Success - download the file
         const blob = await response.blob();
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');

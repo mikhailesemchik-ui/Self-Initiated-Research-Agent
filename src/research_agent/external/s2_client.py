@@ -6,6 +6,7 @@ from typing import List, Optional
 import httpx
 
 from ..config import get_settings
+from ..features.processing.sanitizer import sanitize_abstract, sanitize_title
 from ..models.paper import Paper
 from .base_client import BaseHTTPClient, rate_limited
 
@@ -213,8 +214,11 @@ class SemanticScholarClient(BaseHTTPClient):
                 logger.warning("Paper missing paperId, skipping")
                 return None
 
-            title = (item.get("title") or "").strip()
-            abstract = (item.get("abstract") or "").strip()
+            # Sanitize title and abstract to remove XML/HTML artifacts
+            raw_title = (item.get("title") or "").strip()
+            title = sanitize_title(raw_title)
+            raw_abstract = (item.get("abstract") or "").strip()
+            abstract = sanitize_abstract(raw_abstract)
 
             # Handle missing title or abstract
             if not title or not abstract:

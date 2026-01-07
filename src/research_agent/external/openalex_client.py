@@ -6,6 +6,7 @@ from typing import Dict, List, Optional
 import httpx
 
 from ..config import get_settings
+from ..features.processing.sanitizer import sanitize_abstract, sanitize_title
 from ..models.paper import Paper
 from .base_client import BaseHTTPClient, rate_limited
 
@@ -194,11 +195,14 @@ class OpenAlexClient(BaseHTTPClient):
                 logger.warning("Paper missing id, skipping")
                 return None
 
-            title = (item.get("title") or "").strip()
+            # Sanitize title to remove XML/HTML artifacts
+            raw_title = (item.get("title") or "").strip()
+            title = sanitize_title(raw_title)
 
-            # Reconstruct abstract from inverted index
+            # Reconstruct and sanitize abstract from inverted index
             abstract_inverted = item.get("abstract_inverted_index")
-            abstract = self._reconstruct_abstract(abstract_inverted) if abstract_inverted else ""
+            raw_abstract = self._reconstruct_abstract(abstract_inverted) if abstract_inverted else ""
+            abstract = sanitize_abstract(raw_abstract)
 
             # Skip papers without title or abstract
             if not title or not abstract:

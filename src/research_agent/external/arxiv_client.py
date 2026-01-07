@@ -5,6 +5,7 @@ import xml.etree.ElementTree as ET
 from typing import List, Optional
 
 from ..config import get_settings
+from ..features.processing.sanitizer import sanitize_abstract, sanitize_title
 from ..models.paper import Paper
 from .base_client import BaseHTTPClient, rate_limited
 
@@ -163,13 +164,15 @@ class ArxivClient(BaseHTTPClient):
             if "v" in arxiv_id:
                 arxiv_id = arxiv_id.split("v")[0]
 
-            # Title
+            # Title (sanitize to remove any XML artifacts)
             title_elem = entry.find("atom:title", ARXIV_NS)
-            title = title_elem.text.strip() if title_elem is not None else ""
+            raw_title = title_elem.text.strip() if title_elem is not None else ""
+            title = sanitize_title(raw_title)
 
-            # Abstract
+            # Abstract (sanitize to remove any XML/MathML artifacts)
             summary_elem = entry.find("atom:summary", ARXIV_NS)
-            abstract = summary_elem.text.strip() if summary_elem is not None else ""
+            raw_abstract = summary_elem.text.strip() if summary_elem is not None else ""
+            abstract = sanitize_abstract(raw_abstract)
 
             # Published date
             published_elem = entry.find("atom:published", ARXIV_NS)

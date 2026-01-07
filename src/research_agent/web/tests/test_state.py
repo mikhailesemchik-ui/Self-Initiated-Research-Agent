@@ -25,6 +25,33 @@ class TestSessionState:
         assert state.weight_cite == 0.2
         assert state.top_k == 30
 
+    def test_default_relevance_gating_values(self):
+        """Test that default relevance gating values are correct."""
+        state = SessionState()
+        assert state.enable_relevance_gate is True
+        assert state.relevance_hard_threshold == 0.25
+        assert state.relevance_soft_threshold == 0.45
+        assert state.rejection_log == []
+
+    def test_relevance_gating_serialization(self):
+        """Test that relevance gating settings serialize correctly."""
+        state = SessionState()
+        state.enable_relevance_gate = False
+        state.relevance_hard_threshold = 0.3
+        state.relevance_soft_threshold = 0.5
+        state.rejection_log = [
+            {"paper_id": "p1", "title": "Test", "score": 0.2, "reason": "too low"}
+        ]
+
+        state_dict = state.to_dict()
+        restored_state = SessionState.from_dict(state_dict)
+
+        assert restored_state.enable_relevance_gate is False
+        assert restored_state.relevance_hard_threshold == 0.3
+        assert restored_state.relevance_soft_threshold == 0.5
+        assert len(restored_state.rejection_log) == 1
+        assert restored_state.rejection_log[0]["paper_id"] == "p1"
+
     def test_to_dict_and_from_dict(self):
         """Test state serialization and deserialization."""
         state = SessionState()

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import markdown
 from fastapi import APIRouter, Form, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from ..config import get_settings
@@ -22,6 +22,7 @@ from ..features.export import (
     export_synthesis_to_pdf,
 )
 from ..features.ranking import PaperScorer
+from ..features.relevance import gate_papers_by_relevance
 from ..features.synthesis import find_research_gaps, generate_synthesis
 from ..models.cluster import TopicCluster
 from ..models.paper import ScoredPaper
@@ -291,6 +292,9 @@ async def htmx_rank(
     weight_recency: float = Form(0.2),
     weight_cite: float = Form(0.2),
     top_k: int = Form(30),
+    enable_relevance_gate: str = Form(None),
+    relevance_hard_threshold: float = Form(0.25),
+    relevance_soft_threshold: float = Form(0.45),
 ):
     """Rank papers and return ranked papers HTML fragment."""
     state = await get_session_state(request)
@@ -320,6 +324,12 @@ async def htmx_rank(
     state.weight_cite = weight_cite
     state.top_k = top_k
 
+    # Update relevance gating settings from form
+    # Checkbox sends "true" when checked, None when unchecked
+    state.enable_relevance_gate = enable_relevance_gate == "true"
+    state.relevance_hard_threshold = relevance_hard_threshold
+    state.relevance_soft_threshold = relevance_soft_threshold
+
     # Rank papers
     scorer = PaperScorer()
     scored_papers = scorer.score_papers(
@@ -329,6 +339,20 @@ async def htmx_rank(
         weight_recency=weight_recency,
         weight_cite=weight_cite,
     )
+
+    # Apply relevance gating to filter off-topic papers
+    if state.enable_relevance_gate:
+        scored_papers, rejection_log = gate_papers_by_relevance(
+            papers=scored_papers,
+            query=state.query,
+            hard_threshold=state.relevance_hard_threshold,
+            soft_threshold=state.relevance_soft_threshold,
+        )
+        state.rejection_log = rejection_log
+        logger.info(
+            f"Relevance gate: {len(scored_papers)} papers passed, "
+            f"{len(rejection_log)} rejected"
+        )
 
     # Apply top_k limit
     state.scored_papers = scored_papers[:top_k]
@@ -357,6 +381,8 @@ async def htmx_rank(
             "scored_papers": state.scored_papers,  # Use sliced list, not full
             "top_k": top_k,
             "enable_oob_update": True,  # Enable OOB swaps only for HTMX responses
+            "rejected_count": len(state.rejection_log) if state.rejection_log else 0,
+            "relevance_gate_enabled": state.enable_relevance_gate,
         },
     )
 
@@ -741,6 +767,7 @@ async def htmx_generate_report(request: Request):
 
     # Add to run history with unique ID for restoration
     # RP-05 FIX: Store papers_data and clusters_data for full context restoration
+    # METADATA FIX: Store all export-relevant metadata for consistent exports
     run_id = str(uuid.uuid4())[:8]
     state.run_history.insert(
         0,
@@ -756,10 +783,17 @@ async def htmx_generate_report(request: Request):
             # RP-05 FIX: Store full paper/cluster data for restore
             "papers_data": [p.model_dump(mode="json") for p in papers_for_report],
             "clusters_data": [c.model_dump(mode="json") for c in state.clusters],
+            # METADATA FIX: Store all export-relevant metadata
+            "year_min": state.year_min,
+            "year_max": state.year_max,
+            "weight_rel": state.weight_rel,
+            "weight_recency": state.weight_recency,
+            "weight_cite": state.weight_cite,
         },
     )
     # Keep only last 5 runs (with full content, limit to avoid session bloat)
     state.run_history = state.run_history[:5]
+    state.active_report_id = run_id
 
     await save_session_state(request, state)
 
@@ -772,6 +806,7 @@ async def htmx_generate_report(request: Request):
             "run_history": state.run_history,
             "auto_clustered": auto_clustered,
             "auto_cluster_count": auto_cluster_count,
+            "has_export_data": True,  # New reports always have export data
         },
     )
 
@@ -782,16 +817,88 @@ async def htmx_export(request: Request, fmt: str):
     state = await get_session_state(request)
 
     if not state.synthesis:
-        return HTMLResponse('<div class="text-red-400">No report to export.</div>')
+        return JSONResponse(
+            content={"error": "No report to export", "detail": "Generate a report first."},
+            status_code=400,
+        )
 
-    # RP-05 FIX: Use report_papers/report_clusters (papers that generated current report)
-    # Fall back to scored_papers if report_papers is empty (legacy sessions)
-    export_papers = state.report_papers if state.report_papers else state.scored_papers
-    export_clusters = state.report_clusters if state.report_clusters else state.clusters
-    logger.info(
-        f"Export using {len(export_papers)} papers, {len(export_clusters)} clusters "
-        f"(source: {'report_papers' if state.report_papers else 'scored_papers'})"
-    )
+    # Determine export data source based on active report
+    # METADATA FIX: Extract ALL fields from active_run - NO fallbacks to state.*
+    if state.active_report_id:
+        # User has restored a historical report - MUST use that report's data
+        active_run = next(
+            (r for r in state.run_history if r.get("id") == state.active_report_id),
+            None,
+        )
+
+        if not active_run:
+            # ERROR: Report was pruned from history - do NOT fall back to current state
+            logger.error(
+                f"Export failed: active_report_id={state.active_report_id} not found in history"
+            )
+            return JSONResponse(
+                content={
+                    "error": "Report no longer available",
+                    "detail": "The restored report was pruned from history. "
+                    "Please generate a new report.",
+                },
+                status_code=404,
+            )
+
+        if "papers_data" not in active_run:
+            # ERROR: Legacy run without full data - cannot export correctly
+            logger.error(
+                f"Export failed: active_report_id={state.active_report_id} "
+                "is a legacy run without papers_data"
+            )
+            return JSONResponse(
+                content={
+                    "error": "Legacy report format",
+                    "detail": "This report was created before full export support. "
+                    "Please generate a new report.",
+                },
+                status_code=409,
+            )
+
+        # SUCCESS: Extract ALL data from active_run - NO FALLBACKS to state.*
+        export_papers = [ScoredPaper(**p) for p in active_run["papers_data"]]
+        export_clusters = [TopicCluster(**c) for c in active_run.get("clusters_data", [])]
+        export_query = active_run["query"]
+        export_synthesis = active_run["synthesis"]
+        export_gaps = active_run["gaps"]
+        export_year_min = active_run["year_min"]
+        export_year_max = active_run["year_max"]
+        export_weight_rel = active_run["weight_rel"]
+        export_weight_recency = active_run["weight_recency"]
+        export_weight_cite = active_run["weight_cite"]
+
+        logger.info(
+            f"Export using restored report {state.active_report_id}: "
+            f"{len(export_papers)} papers, query='{export_query[:30]}...'"
+        )
+    else:
+        # No active_report_id - export current pipeline state (latest report)
+        export_papers = state.report_papers if state.report_papers else state.scored_papers
+        export_clusters = state.report_clusters if state.report_clusters else state.clusters
+        export_query = state.query
+        export_synthesis = state.synthesis
+        export_gaps = state.gaps
+        export_year_min = state.year_min
+        export_year_max = state.year_max
+        export_weight_rel = state.weight_rel
+        export_weight_recency = state.weight_recency
+        export_weight_cite = state.weight_cite
+
+        logger.info(f"Export using current state: {len(export_papers)} papers")
+
+    if not export_papers:
+        return JSONResponse(
+            content={
+                "error": "No papers to export",
+                "detail": "The report has no papers. Please generate a new report.",
+            },
+            status_code=400,
+        )
 
     if fmt == "md":
         with tempfile.NamedTemporaryFile(
@@ -800,17 +907,17 @@ async def htmx_export(request: Request, fmt: str):
             output_path = tmp.name
 
         file_path = export_synthesis_to_markdown(
-            scored_papers=export_papers,  # RP-05 FIX: use report papers
-            clusters=export_clusters,  # RP-05 FIX: use report clusters
-            query=state.query,
-            synthesis=state.synthesis,
-            gaps=state.gaps,
+            scored_papers=export_papers,
+            clusters=export_clusters,
+            query=export_query,
+            synthesis=export_synthesis,
+            gaps=export_gaps,
             output_path=output_path,
-            year_min=state.year_min,
-            year_max=state.year_max,
-            weight_rel=state.weight_rel,
-            weight_recency=state.weight_recency,
-            weight_cite=state.weight_cite,
+            year_min=export_year_min,
+            year_max=export_year_max,
+            weight_rel=export_weight_rel,
+            weight_recency=export_weight_recency,
+            weight_cite=export_weight_cite,
         )
         return FileResponse(
             path=file_path,
@@ -825,14 +932,14 @@ async def htmx_export(request: Request, fmt: str):
             output_path = tmp.name
 
         file_path = export_scored_papers_to_csv(
-            scored_papers=export_papers,  # RP-05 FIX: use report papers
+            scored_papers=export_papers,
             output_path=output_path,
-            query=state.query,
-            year_min=state.year_min,
-            year_max=state.year_max,
-            weight_rel=state.weight_rel,
-            weight_recency=state.weight_recency,
-            weight_cite=state.weight_cite,
+            query=export_query,
+            year_min=export_year_min,
+            year_max=export_year_max,
+            weight_rel=export_weight_rel,
+            weight_recency=export_weight_recency,
+            weight_cite=export_weight_cite,
         )
         return FileResponse(
             path=file_path,
@@ -848,17 +955,17 @@ async def htmx_export(request: Request, fmt: str):
 
         try:
             file_path = export_synthesis_to_pdf(
-                scored_papers=export_papers,  # RP-05 FIX: use report papers
-                clusters=export_clusters,  # RP-05 FIX: use report clusters
-                query=state.query,
-                synthesis=state.synthesis,
-                gaps=state.gaps,
+                scored_papers=export_papers,
+                clusters=export_clusters,
+                query=export_query,
+                synthesis=export_synthesis,
+                gaps=export_gaps,
                 output_path=output_path,
-                year_min=state.year_min,
-                year_max=state.year_max,
-                weight_rel=state.weight_rel,
-                weight_recency=state.weight_recency,
-                weight_cite=state.weight_cite,
+                year_min=export_year_min,
+                year_max=export_year_max,
+                weight_rel=export_weight_rel,
+                weight_recency=export_weight_recency,
+                weight_cite=export_weight_cite,
             )
             return FileResponse(
                 path=file_path,
@@ -868,11 +975,15 @@ async def htmx_export(request: Request, fmt: str):
             )
         except Exception as e:
             logger.error(f"PDF export failed: {e}")
-            return HTMLResponse(
-                f'<div class="text-red-400">PDF export failed: {str(e)[:100]}</div>'
+            return JSONResponse(
+                content={"error": "PDF export failed", "detail": str(e)[:100]},
+                status_code=500,
             )
 
-    return HTMLResponse(f'<div class="text-red-400">Unknown format: {fmt}</div>')
+    return JSONResponse(
+        content={"error": "Unknown format", "detail": f"Format '{fmt}' is not supported."},
+        status_code=400,
+    )
 
 
 @router.post("/htmx/restore/{run_id}", response_class=HTMLResponse)
@@ -895,6 +1006,7 @@ async def htmx_restore_report(request: Request, run_id: str):
     # Restore synthesis and gaps to current state
     state.synthesis = report.get("synthesis", "")
     state.gaps = report.get("gaps", "")
+    state.active_report_id = run_id
 
     # RP-05/RP-03 FIX: Restore papers and clusters from run_history for correct export
     if "papers_data" in report:
@@ -930,6 +1042,7 @@ async def htmx_restore_report(request: Request, run_id: str):
             "restored_from": restored_from,
             "is_refined": False,  # Restored reports don't have refinement context
             "total_ranked": papers_count,  # Use same count for restored reports
+            "has_export_data": "papers_data" in report,
         },
     )
 

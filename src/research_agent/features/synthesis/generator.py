@@ -2,10 +2,11 @@
 
 import logging
 from collections import Counter
-from typing import List
+from typing import List, Optional
 
 from ...models.cluster import TopicCluster
 from ...models.paper import ScoredPaper
+from .paper_cards import PaperCard, create_paper_cards, extract_abstract_summary
 
 logger = logging.getLogger(__name__)
 
@@ -93,46 +94,117 @@ def extract_first_sentence(text: str, max_length: int = 200) -> str:
 
 def extract_themes(papers: List[ScoredPaper], top_n: int = 5) -> List[str]:
     """
-    Extract top themes from paper titles and abstracts.
+    Extract top themes from paper titles and abstracts using TF-IDF n-grams.
 
     Args:
         papers: List of papers
         top_n: Number of top themes to return
 
     Returns:
-        List[str]: Top themes by frequency
+        List[str]: Top themes by TF-IDF score
 
     Example:
         >>> papers = [paper1, paper2, paper3]
         >>> themes = extract_themes(papers, top_n=3)
         >>> print(themes)  # ['machine learning', 'deep learning', 'neural networks']
     """
-    # Combine titles and abstracts
-    combined_text = ""
+    if not papers:
+        return []
+
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    from ..clustering.labeler import STOP_WORDS
+    from ..processing.sanitizer import sanitize_text
+
+    # Combine and sanitize titles and abstracts
+    documents = []
     for paper in papers:
-        combined_text += f"{paper.title} {paper.abstract} "
+        text = sanitize_text(f"{paper.title} {paper.abstract}", aggressive=True)
+        documents.append(text)
 
-    # Extract keywords (reuse logic from clustering labeler)
-    from ..clustering.labeler import extract_keywords
+    combined_text = " ".join(documents)
 
-    keywords = extract_keywords(combined_text, max_keywords=50)
+    if not combined_text.strip():
+        return []
 
-    # Group into 2-3 word phrases by taking adjacent pairs
-    themes = []
-    for i in range(len(keywords) - 1):
-        phrase = f"{keywords[i]} {keywords[i+1]}"
-        themes.append(phrase)
+    try:
+        # Use TF-IDF with n-grams (2-3 words) for compound phrases
+        vectorizer = TfidfVectorizer(
+            ngram_range=(2, 3),  # Only multi-word phrases
+            stop_words=list(STOP_WORDS),
+            max_features=100,
+            min_df=1,
+            token_pattern=r"\b[a-zA-Z]{3,}\b",
+        )
 
-    # Also include single keywords
-    themes.extend(keywords[:top_n])
+        tfidf_matrix = vectorizer.fit_transform([combined_text])
+        feature_names = vectorizer.get_feature_names_out()
+        scores = tfidf_matrix.toarray()[0]
 
-    # Count frequencies
-    theme_counts = Counter(themes)
+        # Get top terms by TF-IDF score
+        scored_terms = [(feature_names[i], scores[i]) for i in range(len(scores))]
+        scored_terms.sort(key=lambda x: x[1], reverse=True)
 
-    # Get top N
-    top_themes = [theme for theme, _ in theme_counts.most_common(top_n)]
+        # Filter and select themes - prioritize compound terms
+        themes = []
+        used_words: set = set()  # Track all words to avoid redundancy
 
-    return top_themes
+        # First pass: select multi-word phrases (more meaningful)
+        for term, score in scored_terms:
+            if score <= 0:
+                continue
+
+            words = term.lower().split()
+
+            # Skip if any word already used (strict deduplication)
+            if any(w in used_words for w in words):
+                continue
+
+            themes.append(term.title())
+            used_words.update(words)
+
+            if len(themes) >= top_n:
+                break
+
+        # Second pass: add single meaningful words if we need more themes
+        if len(themes) < top_n:
+            # Get single-word terms
+            single_vectorizer = TfidfVectorizer(
+                ngram_range=(1, 1),
+                stop_words=list(STOP_WORDS),
+                max_features=50,
+                min_df=1,
+                token_pattern=r"\b[a-zA-Z]{4,}\b",  # At least 4 chars
+            )
+            single_tfidf = single_vectorizer.fit_transform([combined_text])
+            single_features = single_vectorizer.get_feature_names_out()
+            single_scores = single_tfidf.toarray()[0]
+
+            single_terms = [(single_features[i], single_scores[i])
+                           for i in range(len(single_scores))]
+            single_terms.sort(key=lambda x: x[1], reverse=True)
+
+            for term, score in single_terms:
+                if score <= 0:
+                    continue
+
+                term_lower = term.lower()
+
+                # Skip if word already used in a compound phrase
+                if term_lower in used_words:
+                    continue
+
+                themes.append(term.title())
+                used_words.add(term_lower)
+
+                if len(themes) >= top_n:
+                    break
+
+        return themes
+
+    except Exception as e:
+        logger.warning(f"TF-IDF theme extraction failed: {e}")
+        return []
 
 
 def analyze_methodologies(papers: List[ScoredPaper]) -> List[str]:
@@ -232,19 +304,38 @@ def generate_synthesis(
     else:
         md_lines.append("No major themes identified.\n")
 
-    # Topic Clusters
+    # Topic Clusters with improved synthesis
     md_lines.append("\n## Topic Clusters\n")
     for cluster in clusters:
         md_lines.append(f"\n### {cluster.label}\n")
-        md_lines.append(f"**Papers in cluster:** {len(cluster.paper_ids)}\n\n")
 
-        # List papers in this cluster
+        # Get papers in this cluster
         cluster_papers = [p for p in papers if p.paper_id in cluster.paper_ids]
-        for paper in cluster_papers[:5]:  # Show top 5
-            citation = format_citation(paper)
-            summary = extract_first_sentence(paper.abstract, max_length=150)
-            md_lines.append(f"- **{paper.title}** {citation}\n")
-            md_lines.append(f"  - {summary}\n")
+        if not cluster_papers:
+            md_lines.append("*No papers in this cluster.*\n")
+            continue
+
+        # Cluster statistics
+        cluster_citations = sum(p.citations or 0 for p in cluster_papers)
+        cluster_years = [p.year for p in cluster_papers if p.year]
+        year_info = f"{min(cluster_years)}-{max(cluster_years)}" if cluster_years else "N/A"
+
+        md_lines.append(f"**Papers:** {len(cluster_papers)} | ")
+        md_lines.append(f"**Years:** {year_info} | ")
+        md_lines.append(f"**Total Citations:** {cluster_citations:,}\n\n")
+
+        # Cluster-specific methodologies
+        cluster_methods = analyze_methodologies(cluster_papers)
+        if cluster_methods:
+            md_lines.append(f"**Approaches:** {', '.join(cluster_methods[:3])}\n\n")
+
+        # Top papers in cluster (using Paper Cards)
+        cluster_cards = create_paper_cards(cluster_papers[:5])
+        for card in cluster_cards:
+            citation = card.to_citation_ref()
+            md_lines.append(f"- **{card.title}** {citation}\n")
+            if card.abstract_summary:
+                md_lines.append(f"  - {card.abstract_summary}\n")
 
     # Methodologies
     md_lines.append("\n## Methodologies\n")

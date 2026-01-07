@@ -1,7 +1,7 @@
 """Paper clustering with auto-k selection using silhouette score."""
 
 import logging
-from typing import List, Optional, Tuple
+from typing import List, Optional
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -9,7 +9,11 @@ from sklearn.metrics import silhouette_score
 
 from ...embeddings import get_vector_store
 from ...models.cluster import TopicCluster
-from .labeler import generate_cluster_label
+from .labeler import (
+    ensure_label_distinctiveness,
+    generate_cluster_label,
+    generate_cluster_label_tfidf,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -208,19 +212,30 @@ class PaperClusterer:
                 clusters_dict[label_int] = []
             clusters_dict[label_int].append(paper_id)
 
-        # Create TopicCluster objects with auto-generated labels
+        # Collect ALL paper metadata for TF-IDF IDF calculation
+        all_papers_metadata = []
+        for paper_id in valid_paper_ids:
+            metadata = self.vector_store.get_metadata(paper_id)
+            if metadata:
+                all_papers_metadata.append(metadata)
+
+        # Create TopicCluster objects with TF-IDF labels
         clusters = []
-        for cluster_id, cluster_paper_ids in clusters_dict.items():
+        for _cluster_id, cluster_paper_ids in clusters_dict.items():
             # Get papers for label generation
             papers_in_cluster = []
             for paper_id in cluster_paper_ids:
-                # Get paper metadata from vector store
                 metadata = self.vector_store.get_metadata(paper_id)
                 if metadata:
                     papers_in_cluster.append(metadata)
 
-            # Generate label
-            label = generate_cluster_label(papers_in_cluster)
+            # Generate label using TF-IDF (falls back to frequency if needed)
+            if len(all_papers_metadata) >= 2:
+                label = generate_cluster_label_tfidf(
+                    papers_in_cluster, all_papers_metadata
+                )
+            else:
+                label = generate_cluster_label(papers_in_cluster)
 
             cluster = TopicCluster(
                 label=label,
@@ -228,6 +243,9 @@ class PaperClusterer:
                 query=query,
             )
             clusters.append(cluster)
+
+        # Ensure no duplicate labels
+        clusters = ensure_label_distinctiveness(clusters)
 
         # P1-1 fix: Sort clusters by label for deterministic output ordering
         clusters.sort(key=lambda c: c.label)

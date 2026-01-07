@@ -40,6 +40,13 @@ class SessionState:
     top_k: int = 30
     source_status: dict[str, str] = field(default_factory=dict)
     run_history: list[dict[str, Any]] = field(default_factory=list)
+    active_report_id: str | None = None  # Tracks which report is currently active
+
+    # Relevance gating config
+    enable_relevance_gate: bool = True
+    relevance_hard_threshold: float = 0.25
+    relevance_soft_threshold: float = 0.45
+    rejection_log: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         """Convert state to dictionary for session storage."""
@@ -66,6 +73,12 @@ class SessionState:
             "top_k": self.top_k,
             "source_status": self.source_status,
             "run_history": self.run_history,
+            "active_report_id": self.active_report_id,
+            # Relevance gating config
+            "enable_relevance_gate": self.enable_relevance_gate,
+            "relevance_hard_threshold": self.relevance_hard_threshold,
+            "relevance_soft_threshold": self.relevance_soft_threshold,
+            "rejection_log": self.rejection_log,
         }
 
     @classmethod
@@ -95,6 +108,12 @@ class SessionState:
         state.top_k = data.get("top_k", 30)
         state.source_status = data.get("source_status", {})
         state.run_history = data.get("run_history", [])
+        state.active_report_id = data.get("active_report_id")
+        # Relevance gating config
+        state.enable_relevance_gate = data.get("enable_relevance_gate", True)
+        state.relevance_hard_threshold = data.get("relevance_hard_threshold", 0.25)
+        state.relevance_soft_threshold = data.get("relevance_soft_threshold", 0.45)
+        state.rejection_log = data.get("rejection_log", [])
         return state
 
     def reset(self) -> None:
@@ -113,6 +132,8 @@ class SessionState:
         self.report_papers = []
         self.report_clusters = []
         self.source_status = {}
+        self.active_report_id = None
+        self.rejection_log = []
 
 
 async def get_session_state(request: Request) -> SessionState:

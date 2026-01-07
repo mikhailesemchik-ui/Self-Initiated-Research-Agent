@@ -21,9 +21,18 @@
 <div class="mt-6">
     <div class="flex items-center justify-between mb-4">
         <h3 class="text-lg font-semibold text-white">Ranked Papers</h3>
-        <span class="text-sm text-purple-300 bg-purple-900/30 px-3 py-1 rounded-full border border-purple-500/30">
-            Top {{ scored_papers|length }} Papers
-        </span>
+        <div class="flex items-center gap-3">
+            {% if relevance_gate_enabled and rejected_count > 0 %}
+            <span class="text-sm text-orange-300 bg-orange-900/30 px-3 py-1 rounded-full border border-orange-500/30"
+                  title="Papers filtered out by relevance gating">
+                <span class="material-icons text-xs align-middle">filter_alt</span>
+                {{ rejected_count }} Filtered
+            </span>
+            {% endif %}
+            <span class="text-sm text-purple-300 bg-purple-900/30 px-3 py-1 rounded-full border border-purple-500/30">
+                Top {{ scored_papers|length }} Papers
+            </span>
+        </div>
     </div>
 
     <div class="overflow-x-auto">

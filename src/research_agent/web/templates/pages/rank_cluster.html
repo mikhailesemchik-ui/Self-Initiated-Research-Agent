@@ -139,6 +139,81 @@
                 </div>
             </div>
 
+            <!-- Advanced Settings (Collapsible) -->
+            <div class="mb-6">
+                <button type="button"
+                        onclick="toggleAdvancedSettings()"
+                        class="flex items-center gap-2 text-sm font-medium text-gray-400 hover:text-gray-300 transition-colors">
+                    <span id="advanced-toggle-icon" class="material-icons text-base transition-transform">expand_more</span>
+                    <span>Advanced: Relevance Gating</span>
+                </button>
+
+                <div id="advanced-settings" class="hidden mt-4 p-4 bg-gray-800/30 rounded-lg border border-gray-700">
+                    <!-- Enable Relevance Gate Toggle -->
+                    <div class="flex items-center gap-3 mb-4">
+                        <input type="checkbox"
+                               name="enable_relevance_gate"
+                               id="enable_relevance_gate"
+                               value="true"
+                               {% if state.enable_relevance_gate %}checked{% endif %}
+                               onchange="toggleRelevanceControls()"
+                               class="w-4 h-4 rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-blue-500"/>
+                        <label for="enable_relevance_gate" class="text-sm text-gray-300">
+                            Enable relevance gating (filter off-topic papers)
+                        </label>
+                    </div>
+
+                    <div id="relevance-controls" class="{% if not state.enable_relevance_gate %}opacity-50 pointer-events-none{% endif %}">
+                        <p class="text-xs text-gray-400 mb-4">
+                            Papers with similarity below the hard threshold are rejected.
+                            Papers between thresholds are reviewed more carefully.
+                        </p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- Hard Threshold -->
+                            <div>
+                                <label class="block text-sm font-medium text-orange-300 mb-2">
+                                    Hard Threshold: <span id="hard_threshold_value">{{ (state.relevance_hard_threshold * 100)|int }}%</span>
+                                </label>
+                                <input type="range"
+                                       name="relevance_hard_threshold"
+                                       id="relevance_hard_threshold"
+                                       min="0"
+                                       max="1"
+                                       step="0.05"
+                                       value="{{ state.relevance_hard_threshold }}"
+                                       class="w-full"
+                                       oninput="updateThresholdDisplay('hard'); validateThresholds();"/>
+                                <p class="text-xs text-gray-400 mt-1">Minimum similarity to accept (stricter = more rejections)</p>
+                            </div>
+
+                            <!-- Soft Threshold -->
+                            <div>
+                                <label class="block text-sm font-medium text-yellow-300 mb-2">
+                                    Soft Threshold: <span id="soft_threshold_value">{{ (state.relevance_soft_threshold * 100)|int }}%</span>
+                                </label>
+                                <input type="range"
+                                       name="relevance_soft_threshold"
+                                       id="relevance_soft_threshold"
+                                       min="0"
+                                       max="1"
+                                       step="0.05"
+                                       value="{{ state.relevance_soft_threshold }}"
+                                       class="w-full"
+                                       oninput="updateThresholdDisplay('soft'); validateThresholds();"/>
+                                <p class="text-xs text-gray-400 mt-1">Upper bound for borderline papers</p>
+                            </div>
+                        </div>
+
+                        <!-- Threshold Validation Warning -->
+                        <div id="threshold-warning" class="hidden mt-3 flex items-center gap-2 p-2 bg-red-900/30 border border-red-500/30 rounded">
+                            <span class="material-icons text-red-400 text-sm">error</span>
+                            <span class="text-sm text-red-400">Hard threshold must be less than soft threshold</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Top-K -->
             <div class="mb-6">
                 <label class="block text-sm font-medium text-blue-300 mb-2" for="top_k">Top K Papers</label>
@@ -403,6 +478,60 @@ function normalizeWeights() {
     }
 
     setPreset(newRel, newRecency, newCite, 'Custom', null);
+}
+
+// Toggle advanced settings visibility
+function toggleAdvancedSettings() {
+    const settings = document.getElementById('advanced-settings');
+    const icon = document.getElementById('advanced-toggle-icon');
+
+    if (settings.classList.contains('hidden')) {
+        settings.classList.remove('hidden');
+        icon.style.transform = 'rotate(180deg)';
+    } else {
+        settings.classList.add('hidden');
+        icon.style.transform = 'rotate(0deg)';
+    }
+}
+
+// Toggle relevance controls enabled/disabled state
+function toggleRelevanceControls() {
+    const checkbox = document.getElementById('enable_relevance_gate');
+    const controls = document.getElementById('relevance-controls');
+
+    if (checkbox.checked) {
+        controls.classList.remove('opacity-50', 'pointer-events-none');
+    } else {
+        controls.classList.add('opacity-50', 'pointer-events-none');
+    }
+}
+
+// Update threshold display value
+function updateThresholdDisplay(type) {
+    const input = document.getElementById(`relevance_${type}_threshold`);
+    const display = document.getElementById(`${type}_threshold_value`);
+    display.textContent = Math.round(input.value * 100) + '%';
+}
+
+// Validate that hard threshold < soft threshold
+function validateThresholds() {
+    const hard = parseFloat(document.getElementById('relevance_hard_threshold').value);
+    const soft = parseFloat(document.getElementById('relevance_soft_threshold').value);
+    const warning = document.getElementById('threshold-warning');
+    const rankBtn = document.getElementById('rank-btn');
+
+    const isValid = hard < soft;
+    warning.classList.toggle('hidden', isValid);
+
+    // Also check weight validation before enabling button
+    const weightsValid = validateWeights();
+    const hasPapers = {{ 'true' if state.papers else 'false' }};
+    const gateEnabled = document.getElementById('enable_relevance_gate').checked;
+
+    // Only require threshold validation if gate is enabled
+    rankBtn.disabled = !weightsValid || !hasPapers || (gateEnabled && !isValid);
+
+    return isValid;
 }
 
 // Check for default preset and validate on page load

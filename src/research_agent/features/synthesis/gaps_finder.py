@@ -2,8 +2,9 @@
 
 import logging
 from collections import Counter
-from typing import List
+from typing import Dict, List, Optional
 
+from ...models.cluster import TopicCluster
 from ...models.paper import ScoredPaper
 
 logger = logging.getLogger(__name__)
@@ -148,20 +149,198 @@ def identify_underrepresented_areas(
     return gaps[:5]
 
 
-def find_research_gaps(papers: List[ScoredPaper], query: str) -> str:
+def analyze_cluster_balance(
+    papers: List[ScoredPaper],
+    clusters: List[TopicCluster],
+) -> Dict[str, dict]:
+    """
+    Analyze balance across clusters to identify over/underrepresented topics.
+
+    Args:
+        papers: List of papers
+        clusters: List of topic clusters
+
+    Returns:
+        Dict with cluster analysis including size ratios and gaps
+
+    Example:
+        >>> analysis = analyze_cluster_balance(papers, clusters)
+        >>> print(analysis['imbalanced_clusters'])
+    """
+    if not clusters:
+        return {"imbalanced_clusters": [], "cluster_stats": []}
+
+    total_papers = len(papers)
+    expected_per_cluster = total_papers / len(clusters) if clusters else 0
+
+    cluster_stats = []
+    imbalanced = []
+
+    for cluster in clusters:
+        size = len(cluster.paper_ids)
+        ratio = size / expected_per_cluster if expected_per_cluster > 0 else 0
+
+        stat = {
+            "label": cluster.label,
+            "size": size,
+            "ratio": ratio,
+            "is_small": ratio < 0.5,  # Less than half expected
+            "is_large": ratio > 2.0,  # More than double expected
+        }
+        cluster_stats.append(stat)
+
+        if stat["is_small"]:
+            imbalanced.append({
+                "label": cluster.label,
+                "type": "underrepresented",
+                "size": size,
+                "message": f"'{cluster.label}' has only {size} papers (expected ~{expected_per_cluster:.0f})",
+            })
+        elif stat["is_large"]:
+            imbalanced.append({
+                "label": cluster.label,
+                "type": "overrepresented",
+                "size": size,
+                "message": f"'{cluster.label}' dominates with {size} papers",
+            })
+
+    return {
+        "cluster_stats": cluster_stats,
+        "imbalanced_clusters": imbalanced,
+        "total_clusters": len(clusters),
+        "avg_cluster_size": expected_per_cluster,
+    }
+
+
+def analyze_cluster_recency(
+    papers: List[ScoredPaper],
+    clusters: List[TopicCluster],
+) -> List[Dict]:
+    """
+    Identify clusters with outdated papers that need fresh research.
+
+    Args:
+        papers: List of papers
+        clusters: List of topic clusters
+
+    Returns:
+        List of clusters that are predominantly old
+
+    Example:
+        >>> stale = analyze_cluster_recency(papers, clusters)
+        >>> for c in stale:
+        ...     print(f"{c['label']} needs recent research")
+    """
+    paper_lookup = {p.paper_id: p for p in papers}
+    stale_clusters = []
+
+    for cluster in clusters:
+        cluster_papers = [paper_lookup[pid] for pid in cluster.paper_ids if pid in paper_lookup]
+        if not cluster_papers:
+            continue
+
+        years = [p.year for p in cluster_papers if p.year]
+        if not years:
+            continue
+
+        max_year = max(years)
+        avg_year = sum(years) / len(years)
+
+        # Consider stale if average year is more than 3 years old
+        # and no papers from last 2 years
+        recent_count = sum(1 for y in years if y >= max_year - 1)
+
+        if avg_year < max(years) - 2 and recent_count == 0:
+            stale_clusters.append({
+                "label": cluster.label,
+                "avg_year": avg_year,
+                "paper_count": len(cluster_papers),
+                "recent_count": recent_count,
+                "message": f"'{cluster.label}' lacks recent research (avg year: {avg_year:.0f})",
+            })
+
+    return stale_clusters
+
+
+def analyze_methodology_gaps_by_cluster(
+    papers: List[ScoredPaper],
+    clusters: List[TopicCluster],
+) -> List[Dict]:
+    """
+    Identify methodology gaps within specific clusters.
+
+    Args:
+        papers: List of papers
+        clusters: List of topic clusters
+
+    Returns:
+        List of methodology gaps per cluster
+
+    Example:
+        >>> gaps = analyze_methodology_gaps_by_cluster(papers, clusters)
+        >>> print(gaps[0]['missing_methods'])
+    """
+    paper_lookup = {p.paper_id: p for p in papers}
+
+    # Key methodologies to check
+    methods = {
+        "empirical": ["experiment", "empirical", "evaluation", "benchmark"],
+        "theoretical": ["theorem", "proof", "analysis", "theoretical"],
+        "survey": ["survey", "review", "overview", "systematic"],
+        "application": ["application", "case study", "real-world", "deployment"],
+    }
+
+    cluster_gaps = []
+
+    for cluster in clusters:
+        cluster_papers = [paper_lookup[pid] for pid in cluster.paper_ids if pid in paper_lookup]
+        if len(cluster_papers) < 2:
+            continue
+
+        combined_text = " ".join(
+            f"{p.title} {p.abstract}" for p in cluster_papers
+        ).lower()
+
+        present = []
+        missing = []
+
+        for method_type, keywords in methods.items():
+            if any(kw in combined_text for kw in keywords):
+                present.append(method_type)
+            else:
+                missing.append(method_type)
+
+        if missing:
+            cluster_gaps.append({
+                "label": cluster.label,
+                "present_methods": present,
+                "missing_methods": missing,
+                "paper_count": len(cluster_papers),
+            })
+
+    return cluster_gaps
+
+
+def find_research_gaps(
+    papers: List[ScoredPaper],
+    query: str,
+    clusters: Optional[List[TopicCluster]] = None,
+) -> str:
     """
     Generate markdown report of research gaps.
 
     Args:
         papers: List of papers
         query: Original search query
+        clusters: Optional list of topic clusters for cluster-aware analysis
 
     Returns:
         str: Markdown gaps report
 
     Example:
         >>> papers = [paper1, paper2, paper3]
-        >>> gaps = find_research_gaps(papers, "machine learning")
+        >>> clusters = [cluster1, cluster2]
+        >>> gaps = find_research_gaps(papers, "machine learning", clusters)
         >>> print(gaps)  # Markdown report with identified gaps
     """
     if not papers:
@@ -246,6 +425,45 @@ def find_research_gaps(papers: List[ScoredPaper], query: str) -> str:
         )
     else:
         md_lines.append("No obvious gaps identified in the current literature.\n")
+
+    # Cluster-aware analysis (if clusters provided)
+    if clusters and len(clusters) >= 2:
+        md_lines.append("\n## Topic Cluster Analysis\n")
+
+        # Cluster balance analysis
+        balance = analyze_cluster_balance(papers, clusters)
+        if balance["imbalanced_clusters"]:
+            md_lines.append("### Cluster Balance\n")
+            for imb in balance["imbalanced_clusters"]:
+                if imb["type"] == "underrepresented":
+                    md_lines.append(
+                        f"- **Gap:** {imb['message']} - this topic may need more research.\n"
+                    )
+                else:
+                    md_lines.append(
+                        f"- **Observation:** {imb['message']} - consider diversifying.\n"
+                    )
+            md_lines.append("\n")
+
+        # Stale clusters analysis
+        stale = analyze_cluster_recency(papers, clusters)
+        if stale:
+            md_lines.append("### Topics Needing Fresh Research\n")
+            for s in stale:
+                md_lines.append(f"- **{s['label']}:** {s['message']}\n")
+            md_lines.append("\n")
+
+        # Methodology gaps per cluster
+        method_gaps = analyze_methodology_gaps_by_cluster(papers, clusters)
+        if method_gaps:
+            md_lines.append("### Methodology Gaps by Topic\n")
+            for mg in method_gaps[:3]:  # Top 3
+                missing = ", ".join(mg["missing_methods"])
+                md_lines.append(
+                    f"- **{mg['label']}** ({mg['paper_count']} papers): "
+                    f"Missing {missing} studies\n"
+                )
+            md_lines.append("\n")
 
     # Open questions
     md_lines.append("\n## Open Research Questions\n")
