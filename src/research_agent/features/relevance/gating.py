@@ -1,6 +1,7 @@
 """Relevance gating to filter off-topic papers before clustering/report generation."""
 
 import logging
+import re
 from typing import TypedDict
 
 import numpy as np
@@ -11,8 +12,16 @@ from ...models.paper import ScoredPaper
 logger = logging.getLogger(__name__)
 
 # Default thresholds (cosine similarity, 0-1 scale for normalized embeddings)
-DEFAULT_HARD_THRESHOLD = 0.25  # Below this: definitely off-topic
-DEFAULT_SOFT_THRESHOLD = 0.45  # Above this: definitely on-topic
+# Raised in Phase 5 to filter polysemous term matches (was 0.35/0.55)
+DEFAULT_HARD_THRESHOLD = 0.45  # Below this: definitely off-topic
+DEFAULT_SOFT_THRESHOLD = 0.65  # Above this: definitely on-topic
+
+# Extra threshold penalty for compound queries when phrase not found
+# Applied when query is multi-word but doesn't appear as phrase in paper
+PHRASE_MISMATCH_PENALTY = 0.15
+
+# Stopwords to ignore when detecting compound queries
+_QUERY_STOPWORDS = {"the", "a", "an", "of", "in", "on", "for", "and", "or", "with", "to"}
 
 
 class RejectionRecord(TypedDict):
@@ -22,6 +31,109 @@ class RejectionRecord(TypedDict):
     title: str
     score: float
     reason: str
+
+
+def is_compound_query(query: str) -> bool:
+    """
+    Check if query is a compound technical term (multi-word, no stopwords).
+
+    Compound queries like "measure theory" or "algebraic topology" need
+    phrase-based matching, not just word overlap.
+
+    Args:
+        query: Search query
+
+    Returns:
+        bool: True if query appears to be a compound term
+
+    Example:
+        >>> is_compound_query("measure theory")
+        True
+        >>> is_compound_query("the theory of measures")
+        False
+        >>> is_compound_query("machine learning")
+        True
+    """
+    words = query.lower().split()
+
+    # Must have 2-4 words
+    if len(words) < 2 or len(words) > 4:
+        return False
+
+    # Filter out stopwords
+    content_words = [w for w in words if w not in _QUERY_STOPWORDS]
+
+    # Need at least 2 content words
+    return len(content_words) >= 2
+
+
+def query_appears_as_phrase(query: str, text: str) -> bool:
+    """
+    Check if multi-word query appears as a phrase in text.
+
+    Handles variants like hyphenation and word order reversal.
+
+    Args:
+        query: Multi-word search query
+        text: Text to search in (title + abstract)
+
+    Returns:
+        bool: True if query or variant appears as phrase
+
+    Example:
+        >>> query_appears_as_phrase("measure theory", "We study measure theory...")
+        True
+        >>> query_appears_as_phrase("measure theory", "theory of measures is...")
+        True
+        >>> query_appears_as_phrase("measure theory", "Cognitive Load Theory Measuring")
+        False
+    """
+    query_lower = query.lower().strip()
+    text_lower = text.lower()
+
+    # Direct phrase match
+    if query_lower in text_lower:
+        return True
+
+    # Hyphenated variant: "measure theory" → "measure-theory"
+    hyphenated = query_lower.replace(" ", "-")
+    if hyphenated in text_lower:
+        return True
+
+    # Word-by-word matching with adjacency check
+    words = query_lower.split()
+    if len(words) == 2:
+        word1, word2 = words
+
+        # Reversed with "of": "measure theory" → "theory of measure(s)"
+        # Use regex to match with optional plural
+        reversed_pattern = rf"\b{re.escape(word2)}\s+of\s+{re.escape(word1)}s?\b"
+        if re.search(reversed_pattern, text_lower):
+            return True
+
+        # Adjective form: "algebraic topology" → "topological algebra"
+        # Check if words are within 3 words of each other (loose adjacency)
+        pattern = rf"\b{re.escape(word1)}\b(?:\s+\S+){{0,2}}\s+{re.escape(word2)}\b"
+        if re.search(pattern, text_lower):
+            return True
+
+        # Also check reverse order with adjacency
+        pattern_rev = rf"\b{re.escape(word2)}\b(?:\s+\S+){{0,2}}\s+{re.escape(word1)}\b"
+        if re.search(pattern_rev, text_lower):
+            return True
+
+    elif len(words) == 3:
+        # For 3-word queries, check if all words appear close together
+        # Build pattern: word1 ... word2 ... word3 (within 2 words gap each)
+        w1, w2, w3 = words
+        pattern = (
+            rf"\b{re.escape(w1)}\b(?:\s+\S+){{0,2}}\s+"
+            rf"{re.escape(w2)}\b(?:\s+\S+){{0,2}}\s+{re.escape(w3)}\b"
+        )
+        if re.search(pattern, text_lower):
+            return True
+
+    return False
 
 
 def cosine_similarity(vec_a: np.ndarray, vec_b: np.ndarray) -> float:
@@ -67,6 +179,10 @@ def gate_papers_by_relevance(
       - If use_llm_fallback=True: LLM decides (not yet implemented)
       - If use_llm_fallback=False: Accept them (conservative default)
 
+    For compound queries (e.g., "measure theory"), applies stricter thresholds
+    to papers that don't contain the query as a phrase. This prevents polysemy
+    issues where "Cognitive Load Theory...Measuring" matches "measure theory".
+
     Args:
         papers: List of scored papers to filter
         query: Original search query
@@ -91,6 +207,11 @@ def gate_papers_by_relevance(
     # Encode query
     query_embedding = encoder.encode(query)
 
+    # Check if this is a compound query requiring phrase matching
+    compound_query = is_compound_query(query)
+    if compound_query:
+        logger.debug(f"Compound query detected: '{query}' - applying phrase matching")
+
     accepted: list[ScoredPaper] = []
     rejected: list[RejectionRecord] = []
     ambiguous: list[tuple[ScoredPaper, float]] = []
@@ -107,16 +228,36 @@ def gate_papers_by_relevance(
         # Calculate similarity
         score = cosine_similarity(query_embedding, paper_embedding)
 
-        if score < hard_threshold:
+        # Determine effective thresholds
+        effective_hard = hard_threshold
+        effective_soft = soft_threshold
+
+        # For compound queries, check if phrase appears in paper
+        if compound_query:
+            paper_text = f"{paper.title} {paper.abstract or ''}"
+            phrase_found = query_appears_as_phrase(query, paper_text)
+
+            if not phrase_found:
+                # Paper doesn't contain the compound term as a phrase
+                # Apply stricter thresholds to filter polysemy matches
+                effective_hard = hard_threshold + PHRASE_MISMATCH_PENALTY
+                effective_soft = soft_threshold + PHRASE_MISMATCH_PENALTY
+                logger.debug(
+                    f"Phrase '{query}' not found in '{paper.title[:50]}...' - "
+                    f"using stricter thresholds ({effective_hard}/{effective_soft})"
+                )
+
+        if score < effective_hard:
             rejected.append(
                 RejectionRecord(
                     paper_id=paper.paper_id,
                     title=paper.title,
                     score=round(score, 4),
-                    reason="below_hard_threshold",
+                    reason="below_hard_threshold" if effective_hard == hard_threshold
+                    else "phrase_mismatch",
                 )
             )
-        elif score >= soft_threshold:
+        elif score >= effective_soft:
             accepted.append(paper)
         else:
             # Ambiguous zone

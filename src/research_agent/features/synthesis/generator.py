@@ -307,13 +307,12 @@ def generate_synthesis(
     # Topic Clusters with improved synthesis
     md_lines.append("\n## Topic Clusters\n")
     for cluster in clusters:
-        md_lines.append(f"\n### {cluster.label}\n")
-
-        # Get papers in this cluster
+        # Get papers in this cluster first - skip empty clusters entirely
         cluster_papers = [p for p in papers if p.paper_id in cluster.paper_ids]
         if not cluster_papers:
-            md_lines.append("*No papers in this cluster.*\n")
             continue
+
+        md_lines.append(f"\n### {cluster.label}\n")
 
         # Cluster statistics
         cluster_citations = sum(p.citations or 0 for p in cluster_papers)

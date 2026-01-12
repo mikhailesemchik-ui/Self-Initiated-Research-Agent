@@ -101,6 +101,7 @@ def identify_underrepresented_areas(
     Identify underrepresented research areas.
 
     Uses heuristics based on query and paper content.
+    Query-aware: skips application domain suggestions for pure math/theory queries.
 
     Args:
         papers: List of papers
@@ -118,32 +119,43 @@ def identify_underrepresented_areas(
 
     # Analyze abstracts for missing topics
     combined_text = " ".join(f"{p.title} {p.abstract}" for p in papers).lower()
+    query_lower = query.lower()
 
-    # Common application domains
-    domains = {
-        "healthcare": "Healthcare and medical applications",
-        "finance": "Financial and economic applications",
-        "education": "Educational applications",
-        "environment": "Environmental and climate applications",
-        "security": "Security and privacy applications",
+    # Detect if query is about pure math/theory (skip application domains)
+    math_theory_keywords = {
+        "theorem", "proof", "theory", "measure", "algebra", "topology",
+        "analysis", "manifold", "equation", "geometry", "calculus",
+        "differential", "integral", "convergence", "metric", "space",
     }
+    is_pure_math_query = any(kw in query_lower for kw in math_theory_keywords)
 
-    for keyword, description in domains.items():
-        if keyword not in combined_text and keyword not in query.lower():
-            gaps.append(description)
+    # Common application domains - only suggest for applied topics
+    if not is_pure_math_query:
+        domains = {
+            "healthcare": "Healthcare and medical applications",
+            "finance": "Financial and economic applications",
+            "education": "Educational applications",
+            "environment": "Environmental and climate applications",
+            "security": "Security and privacy applications",
+        }
 
-    # Common methodological gaps
-    methods = {
-        "interpretability": "Model interpretability and explainability",
-        "fairness": "Fairness and bias mitigation",
-        "robustness": "Robustness and adversarial testing",
-        "efficiency": "Computational efficiency and optimization",
-        "scalability": "Scalability to large datasets",
-    }
+        for keyword, description in domains.items():
+            if keyword not in combined_text and keyword not in query_lower:
+                gaps.append(description)
 
-    for keyword, description in methods.items():
-        if keyword not in combined_text:
-            gaps.append(description)
+    # Common methodological gaps - only for applied/ML topics
+    if not is_pure_math_query:
+        methods = {
+            "interpretability": "Model interpretability and explainability",
+            "fairness": "Fairness and bias mitigation",
+            "robustness": "Robustness and adversarial testing",
+            "efficiency": "Computational efficiency and optimization",
+            "scalability": "Scalability to large datasets",
+        }
+
+        for keyword, description in methods.items():
+            if keyword not in combined_text:
+                gaps.append(description)
 
     # Limit to top 5 gaps
     return gaps[:5]
@@ -398,18 +410,29 @@ def find_research_gaps(
             )
     else:
         # Only show citation gaps when data is actually available
+        citation_gap_found = False
+
         if citation_dist["uncited_count"] > len(papers) * 0.3:
             md_lines.append(
                 f"**Gap Identified:** {citation_dist['uncited_count']} papers "
                 f"({citation_dist['uncited_count']/len(papers)*100:.1f}%) have no citations, "
                 "suggesting either very recent work or underexplored directions.\n\n"
             )
+            citation_gap_found = True
 
         if citation_dist["high_cited_count"] == 0:
             md_lines.append(
                 "**Gap Identified:** No highly-cited papers (100+ citations) found. "
                 "This may indicate an emerging or niche research area lacking "
                 "foundational landmark studies.\n\n"
+            )
+            citation_gap_found = True
+
+        # Ensure section always has content
+        if not citation_gap_found:
+            md_lines.append(
+                "No significant citation gaps identified. "
+                "The literature includes both recent and well-cited papers.\n\n"
             )
 
     # Underrepresented areas
@@ -487,6 +510,24 @@ def find_research_gaps(
 
     for area in underrep_areas[:3]:
         questions.append(f"How can {area.lower()} be integrated into this research?")
+
+    # Fallback questions when no specific gaps identified
+    # Ensures section always has content
+    if not questions:
+        questions.append(
+            f"What are the current frontiers and open problems in {query}?"
+        )
+        questions.append(
+            "How do the identified methodologies compare in terms of "
+            "theoretical foundations and practical applicability?"
+        )
+        # Add cluster-based question if clusters available
+        if clusters and len(clusters) >= 2:
+            cluster_labels = [c.label for c in clusters[:2]]
+            questions.append(
+                f"What are the potential connections between "
+                f"'{cluster_labels[0]}' and '{cluster_labels[1]}'?"
+            )
 
     for i, question in enumerate(questions[:5], 1):
         md_lines.append(f"{i}. {question}\n")

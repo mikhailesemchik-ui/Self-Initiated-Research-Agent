@@ -214,14 +214,22 @@ def generate_cluster_label_tfidf(
         scores = cluster_tfidf.toarray()[0]
         top_indices = np.argsort(scores)[::-1]
 
+        # Minimum TF-IDF score threshold for quality n-grams
+        # Below this, terms are too weak to form coherent labels
+        MIN_NGRAM_SCORE = 0.02
+
         # Select top terms, filtering stopwords and avoiding word overlap
         candidates = []
         used_words: set = set()  # Track words already in label to avoid redundancy
 
+        def _count_total_words() -> int:
+            """Count actual words in candidates, not number of terms."""
+            return sum(len(c.split()) for c in candidates)
+
         # First pass: prefer multi-word n-grams (more specific)
         for idx in top_indices:
-            if scores[idx] <= 0:
-                break
+            if scores[idx] < MIN_NGRAM_SCORE:
+                break  # Stop if TF-IDF scores too weak for coherent labels
 
             term = feature_names[idx]
             term_lower = term.lower()
@@ -240,23 +248,32 @@ def generate_cluster_label_tfidf(
             if term_words & used_words:
                 continue
 
+            # Check if adding this term would exceed word limit
+            if _count_total_words() + len(parts) > max_label_words:
+                continue
+
             candidates.append(term.title())
             used_words.update(term_words)
 
-            if len(candidates) >= max_label_words:
+            if _count_total_words() >= max_label_words:
                 break
 
-        # Second pass: add single words if we need more terms
-        if len(candidates) < max_label_words:
+        # Second pass: add single words only if highly distinctive
+        # Use a much higher threshold (4x) to filter out generic terms like "Well"
+        # but allow highly distinctive terms like "BERT" or "Quantum"
+        MIN_SINGLE_WORD_SCORE = MIN_NGRAM_SCORE * 4  # 0.08
+
+        if _count_total_words() < max_label_words:
             for idx in top_indices:
-                if scores[idx] <= 0:
+                # Much stricter threshold for single words
+                if scores[idx] < MIN_SINGLE_WORD_SCORE:
                     break
 
                 term = feature_names[idx]
                 term_lower = term.lower()
                 parts = term_lower.split()
 
-                # Only single words in second pass
+                # Only single words in this pass
                 if len(parts) != 1:
                     continue
 
@@ -275,7 +292,7 @@ def generate_cluster_label_tfidf(
                 candidates.append(term.title())
                 used_words.add(term_lower)
 
-                if len(candidates) >= max_label_words:
+                if _count_total_words() >= max_label_words:
                     break
 
         if not candidates:
