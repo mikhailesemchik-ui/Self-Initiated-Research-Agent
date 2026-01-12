@@ -211,7 +211,14 @@ class OpenAlexClient(BaseHTTPClient):
 
             year = item.get("publication_year")
             doi = item.get("doi")
-            url = f"https://doi.org/{doi}" if doi else f"https://openalex.org/{paper_id}"
+            # Handle DOI - OpenAlex may return full URL or just the DOI
+            if doi:
+                if doi.startswith("https://"):
+                    url = doi
+                else:
+                    url = f"https://doi.org/{doi}"
+            else:
+                url = f"https://openalex.org/{paper_id}"
             citations = item.get("cited_by_count")
 
             paper = Paper(

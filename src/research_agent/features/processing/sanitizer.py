@@ -2,6 +2,7 @@
 
 import html
 import re
+import unicodedata
 from typing import Optional
 
 # Compiled regex patterns for performance
@@ -13,6 +14,11 @@ _MATHML_NAMESPACE_PATTERN = re.compile(
 _MULTIPLE_SPACES_PATTERN = re.compile(r"\s+")
 _UNICODE_CONTROL_PATTERN = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]")
 _HTML_ENTITY_PATTERN = re.compile(r"&[a-zA-Z]+;|&#\d+;|&#x[a-fA-F0-9]+;")
+# URL pattern to strip embedded URLs from abstracts (e.g., S3 links, DOI links)
+_URL_PATTERN = re.compile(
+    r'https?://[^\s<>"{}|\\^`\[\]]+',
+    re.IGNORECASE,
+)
 
 
 def strip_xml_tags(text: str) -> str:
@@ -35,6 +41,31 @@ def strip_xml_tags(text: str) -> str:
         return ""
 
     return _XML_TAG_PATTERN.sub("", text)
+
+
+def strip_urls(text: str) -> str:
+    """
+    Remove URLs from text.
+
+    Strips http/https URLs that may be embedded in abstracts from
+    PDF extraction or API responses.
+
+    Args:
+        text: Text potentially containing URLs
+
+    Returns:
+        str: Text with URLs removed
+
+    Example:
+        >>> strip_urls("See https://example.com/paper for details")
+        "See  for details"
+        >>> strip_urls("Data from https://s3-euw1.amazonaws.com/bucket/file.pdf")
+        "Data from "
+    """
+    if not text:
+        return ""
+
+    return _URL_PATTERN.sub("", text)
 
 
 def strip_mathml_artifacts(text: str) -> str:
@@ -147,10 +178,13 @@ def sanitize_text(text: Optional[str], aggressive: bool = False) -> str:
 
     Pipeline order:
     1. Strip XML/HTML tags
-    2. Decode HTML entities
-    3. Remove Unicode control characters
-    4. Strip MathML artifacts (if aggressive)
-    5. Normalize whitespace
+    2. Strip embedded URLs (S3 links, DOI links from PDF extraction)
+    3. Decode HTML entities
+    4. Remove Unicode control characters
+    5. Normalize Unicode (NFKC - fix encoding issues like Itô)
+    6. Strip MathML artifacts (if aggressive)
+    7. Normalize escaped newlines (literal backslash-n strings)
+    8. Normalize whitespace
 
     Args:
         text: Text to sanitize
@@ -164,6 +198,8 @@ def sanitize_text(text: Optional[str], aggressive: bool = False) -> str:
         "Deep Learning & AI"
         >>> sanitize_text("<mml:math>x</mml:math> Mml Xmlns", aggressive=True)
         "x"
+        >>> sanitize_text("The\\nthree flat regions")
+        "The three flat regions"
     """
     if not text:
         return ""
@@ -171,17 +207,28 @@ def sanitize_text(text: Optional[str], aggressive: bool = False) -> str:
     # Step 1: Strip XML/HTML tags
     result = strip_xml_tags(text)
 
-    # Step 2: Decode HTML entities
+    # Step 2: Strip embedded URLs (S3 links, DOI links from PDF extraction)
+    result = strip_urls(result)
+
+    # Step 3: Decode HTML entities
     result = decode_html_entities(result)
 
-    # Step 3: Remove Unicode control characters
+    # Step 4: Remove Unicode control characters
     result = remove_unicode_control_chars(result)
 
-    # Step 4: Strip MathML artifacts (optional)
+    # Step 5: Normalize Unicode (fix encoding issues like Itô-integrals)
+    result = unicodedata.normalize("NFKC", result)
+    # Remove replacement character if present (indicates encoding failure)
+    result = result.replace("\ufffd", "")
+
+    # Step 6: Strip MathML artifacts (optional)
     if aggressive:
         result = strip_mathml_artifacts(result)
 
-    # Step 5: Normalize whitespace
+    # Step 7: Normalize escaped newlines (literal \n strings from some APIs)
+    result = result.replace("\\n", " ")
+
+    # Step 8: Normalize whitespace
     result = normalize_whitespace(result)
 
     return result

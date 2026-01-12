@@ -3,9 +3,9 @@
 import logging
 import re
 from difflib import SequenceMatcher
-from typing import List, Optional, Set
+from typing import List, Optional, Set, Union
 
-from ...models.paper import Paper
+from ...models.paper import Paper, ScoredPaper
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +171,90 @@ def deduplicate_papers(papers: List[Paper]) -> List[Paper]:
 
     logger.info(
         f"Deduplication complete: {len(papers)} → {len(deduplicated)} papers "
+        f"({len(papers) - len(deduplicated)} duplicates removed)"
+    )
+
+    return deduplicated
+
+
+def deduplicate_scored_papers(
+    papers: List[ScoredPaper],
+    threshold: float = 0.90,
+) -> List[ScoredPaper]:
+    """
+    Deduplicate ScoredPaper objects by fuzzy title matching.
+
+    Used after scoring to remove duplicate papers that may have different
+    source IDs (e.g., preprint vs published version).
+
+    Strategy:
+    1. Deduplicate by normalized title + year (fuzzy match)
+    2. Keep the paper with higher total_score
+
+    Args:
+        papers: List of scored papers (may contain duplicates)
+        threshold: Similarity threshold (default: 0.90 - slightly lower than
+                   Paper dedup to catch more variants)
+
+    Returns:
+        List[ScoredPaper]: Deduplicated list
+
+    Example:
+        >>> preprint = ScoredPaper(title="Review: Climate and Topology", ...)
+        >>> published = ScoredPaper(title="Review Article: Climate and Topology", ...)
+        >>> deduped = deduplicate_scored_papers([preprint, published])
+        >>> len(deduped)
+        1
+    """
+    if not papers:
+        return []
+
+    logger.info(f"Deduplicating {len(papers)} scored papers...")
+
+    # Group papers by normalized title for faster comparison
+    seen_titles: dict[str, ScoredPaper] = {}
+    deduplicated: List[ScoredPaper] = []
+
+    for paper in papers:
+        norm_title = normalize_title(paper.title)
+        title_key = f"{norm_title}:{paper.year}"
+
+        # Check for similar titles
+        is_duplicate = False
+        duplicate_key = None
+
+        for seen_key, seen_paper in seen_titles.items():
+            seen_norm, seen_year = seen_key.rsplit(":", 1)
+
+            # Same year and similar title
+            if seen_year == str(paper.year) and titles_are_similar(
+                paper.title, seen_paper.title, threshold=threshold
+            ):
+                is_duplicate = True
+                duplicate_key = seen_key
+                # Keep the one with higher score
+                if paper.total_score > seen_paper.total_score:
+                    # Replace with higher-scored paper
+                    seen_titles[seen_key] = paper
+                    logger.debug(
+                        f"Duplicate found: '{paper.title[:40]}...' "
+                        f"(keeping higher score: {paper.total_score:.3f})"
+                    )
+                else:
+                    logger.debug(
+                        f"Duplicate found: '{paper.title[:40]}...' "
+                        f"(keeping existing: {seen_paper.total_score:.3f})"
+                    )
+                break
+
+        if not is_duplicate:
+            seen_titles[title_key] = paper
+
+    # Build final list from seen_titles values
+    deduplicated = list(seen_titles.values())
+
+    logger.info(
+        f"ScoredPaper deduplication: {len(papers)} → {len(deduplicated)} "
         f"({len(papers) - len(deduplicated)} duplicates removed)"
     )
 
