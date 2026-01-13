@@ -171,3 +171,4 @@ ACCEPTANCE.md
 *.tmp
 *.temp
 *.orig
+tmpclaude-*

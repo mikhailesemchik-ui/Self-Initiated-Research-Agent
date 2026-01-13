@@ -1,0 +1,25 @@
+services:
+  app:
+    build: .
+    container_name: research-agent
+    ports:
+      - "8000:8000"
+    volumes:
+      - research_data:/app/data
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - LOG_LEVEL=INFO
+      - EMBEDDINGS_MODEL=BAAI/bge-small-en-v1.5
+      - DATABASE_PATH=/app/data/research_agent.db
+      - CHROMA_PATH=/app/data/chroma
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    restart: unless-stopped
+
+volumes:
+  research_data:
