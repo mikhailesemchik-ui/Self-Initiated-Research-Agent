@@ -3,7 +3,7 @@
 import logging
 import re
 from difflib import SequenceMatcher
-from typing import List, Optional, Set, Union
+from typing import List, Optional, Set
 
 from ...models.paper import Paper, ScoredPaper
 
@@ -156,9 +156,7 @@ def deduplicate_papers(papers: List[Paper]) -> List[Paper]:
                 if seen_year == str(paper.year) and titles_are_similar(
                     paper.title, seen_title, threshold=0.95
                 ):
-                    logger.debug(
-                        f"Duplicate title found: {paper.title[:50]} - skipping"
-                    )
+                    logger.debug(f"Duplicate title found: {paper.title[:50]} - skipping")
                     is_duplicate = True
                     break
 
@@ -221,7 +219,6 @@ def deduplicate_scored_papers(
 
         # Check for similar titles
         is_duplicate = False
-        duplicate_key = None
 
         for seen_key, seen_paper in seen_titles.items():
             seen_norm, seen_year = seen_key.rsplit(":", 1)
@@ -231,7 +228,6 @@ def deduplicate_scored_papers(
                 paper.title, seen_paper.title, threshold=threshold
             ):
                 is_duplicate = True
-                duplicate_key = seen_key
                 # Keep the one with higher score
                 if paper.total_score > seen_paper.total_score:
                     # Replace with higher-scored paper
@@ -298,24 +294,18 @@ def filter_papers_by_year(
     for paper in papers:
         # Skip papers with missing year
         if paper.year is None:
-            logger.debug(
-                f"Skipping paper with missing year: {paper.title[:50]}"
-            )
+            logger.debug(f"Skipping paper with missing year: {paper.title[:50]}")
             continue
 
         # Apply year filters
         if year_min is not None and paper.year < year_min:
             logger.debug(
-                f"Skipping paper before year {year_min}: "
-                f"{paper.title[:50]} ({paper.year})"
+                f"Skipping paper before year {year_min}: {paper.title[:50]} ({paper.year})"
             )
             continue
 
         if year_max is not None and paper.year > year_max:
-            logger.debug(
-                f"Skipping paper after year {year_max}: "
-                f"{paper.title[:50]} ({paper.year})"
-            )
+            logger.debug(f"Skipping paper after year {year_max}: {paper.title[:50]} ({paper.year})")
             continue
 
         filtered.append(paper)

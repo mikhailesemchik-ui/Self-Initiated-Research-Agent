@@ -1,7 +1,6 @@
 """Identify research gaps from analyzed papers."""
 
 import logging
-from collections import Counter
 from typing import Dict, List, Optional
 
 from ...models.cluster import TopicCluster
@@ -94,9 +93,7 @@ def analyze_citation_distribution(papers: List[ScoredPaper]) -> dict:
     }
 
 
-def identify_underrepresented_areas(
-    papers: List[ScoredPaper], query: str
-) -> List[str]:
+def identify_underrepresented_areas(papers: List[ScoredPaper], query: str) -> List[str]:
     """
     Identify underrepresented research areas.
 
@@ -123,9 +120,22 @@ def identify_underrepresented_areas(
 
     # Detect if query is about pure math/theory (skip application domains)
     math_theory_keywords = {
-        "theorem", "proof", "theory", "measure", "algebra", "topology",
-        "analysis", "manifold", "equation", "geometry", "calculus",
-        "differential", "integral", "convergence", "metric", "space",
+        "theorem",
+        "proof",
+        "theory",
+        "measure",
+        "algebra",
+        "topology",
+        "analysis",
+        "manifold",
+        "equation",
+        "geometry",
+        "calculus",
+        "differential",
+        "integral",
+        "convergence",
+        "metric",
+        "space",
     }
     is_pure_math_query = any(kw in query_lower for kw in math_theory_keywords)
 
@@ -202,19 +212,23 @@ def analyze_cluster_balance(
         cluster_stats.append(stat)
 
         if stat["is_small"]:
-            imbalanced.append({
-                "label": cluster.label,
-                "type": "underrepresented",
-                "size": size,
-                "message": f"'{cluster.label}' has only {size} papers (expected ~{expected_per_cluster:.0f})",
-            })
+            imbalanced.append(
+                {
+                    "label": cluster.label,
+                    "type": "underrepresented",
+                    "size": size,
+                    "message": f"'{cluster.label}' has only {size} papers (expected ~{expected_per_cluster:.0f})",
+                }
+            )
         elif stat["is_large"]:
-            imbalanced.append({
-                "label": cluster.label,
-                "type": "overrepresented",
-                "size": size,
-                "message": f"'{cluster.label}' dominates with {size} papers",
-            })
+            imbalanced.append(
+                {
+                    "label": cluster.label,
+                    "type": "overrepresented",
+                    "size": size,
+                    "message": f"'{cluster.label}' dominates with {size} papers",
+                }
+            )
 
     return {
         "cluster_stats": cluster_stats,
@@ -263,13 +277,15 @@ def analyze_cluster_recency(
         recent_count = sum(1 for y in years if y >= max_year - 1)
 
         if avg_year < max(years) - 2 and recent_count == 0:
-            stale_clusters.append({
-                "label": cluster.label,
-                "avg_year": avg_year,
-                "paper_count": len(cluster_papers),
-                "recent_count": recent_count,
-                "message": f"'{cluster.label}' lacks recent research (avg year: {avg_year:.0f})",
-            })
+            stale_clusters.append(
+                {
+                    "label": cluster.label,
+                    "avg_year": avg_year,
+                    "paper_count": len(cluster_papers),
+                    "recent_count": recent_count,
+                    "message": f"'{cluster.label}' lacks recent research (avg year: {avg_year:.0f})",
+                }
+            )
 
     return stale_clusters
 
@@ -309,9 +325,7 @@ def analyze_methodology_gaps_by_cluster(
         if len(cluster_papers) < 2:
             continue
 
-        combined_text = " ".join(
-            f"{p.title} {p.abstract}" for p in cluster_papers
-        ).lower()
+        combined_text = " ".join(f"{p.title} {p.abstract}" for p in cluster_papers).lower()
 
         present = []
         missing = []
@@ -323,12 +337,14 @@ def analyze_methodology_gaps_by_cluster(
                 missing.append(method_type)
 
         if missing:
-            cluster_gaps.append({
-                "label": cluster.label,
-                "present_methods": present,
-                "missing_methods": missing,
-                "paper_count": len(cluster_papers),
-            })
+            cluster_gaps.append(
+                {
+                    "label": cluster.label,
+                    "present_methods": present,
+                    "missing_methods": missing,
+                    "paper_count": len(cluster_papers),
+                }
+            )
 
     return cluster_gaps
 
@@ -375,9 +391,7 @@ def find_research_gaps(
 
     # Temporal gaps
     md_lines.append("## Temporal Analysis\n")
-    md_lines.append(
-        f"The literature review covers papers from {year_dist['year_range']}.\n\n"
-    )
+    md_lines.append(f"The literature review covers papers from {year_dist['year_range']}.\n\n")
 
     if year_dist["old_count"] > year_dist["recent_count"]:
         md_lines.append(
@@ -415,7 +429,7 @@ def find_research_gaps(
         if citation_dist["uncited_count"] > len(papers) * 0.3:
             md_lines.append(
                 f"**Gap Identified:** {citation_dist['uncited_count']} papers "
-                f"({citation_dist['uncited_count']/len(papers)*100:.1f}%) have no citations, "
+                f"({citation_dist['uncited_count'] / len(papers) * 100:.1f}%) have no citations, "
                 "suggesting either very recent work or underexplored directions.\n\n"
             )
             citation_gap_found = True
@@ -443,9 +457,7 @@ def find_research_gaps(
         )
         for i, gap in enumerate(underrep_areas, 1):
             md_lines.append(f"{i}. **{gap}**\n")
-        md_lines.append(
-            "\nThese gaps represent potential opportunities for future research.\n"
-        )
+        md_lines.append("\nThese gaps represent potential opportunities for future research.\n")
     else:
         md_lines.append("No obvious gaps identified in the current literature.\n")
 
@@ -483,8 +495,7 @@ def find_research_gaps(
             for mg in method_gaps[:3]:  # Top 3
                 missing = ", ".join(mg["missing_methods"])
                 md_lines.append(
-                    f"- **{mg['label']}** ({mg['paper_count']} papers): "
-                    f"Missing {missing} studies\n"
+                    f"- **{mg['label']}** ({mg['paper_count']} papers): Missing {missing} studies\n"
                 )
             md_lines.append("\n")
 
@@ -514,9 +525,7 @@ def find_research_gaps(
     # Fallback questions when no specific gaps identified
     # Ensures section always has content
     if not questions:
-        questions.append(
-            f"What are the current frontiers and open problems in {query}?"
-        )
+        questions.append(f"What are the current frontiers and open problems in {query}?")
         questions.append(
             "How do the identified methodologies compare in terms of "
             "theoretical foundations and practical applicability?"

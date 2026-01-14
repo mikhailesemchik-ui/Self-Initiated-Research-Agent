@@ -15,53 +15,212 @@ logger = logging.getLogger(__name__)
 
 # Basic English stopwords
 BASIC_STOP_WORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "for", "from",
-    "has", "he", "in", "is", "it", "its", "of", "on", "that", "the",
-    "to", "was", "will", "with", "we", "this", "these", "those",
-    "been", "being", "have", "had", "having", "do", "does", "did",
-    "but", "if", "or", "because", "until", "while", "can", "could",
-    "would", "should", "may", "might", "must", "shall",
+    "a",
+    "an",
+    "and",
+    "are",
+    "as",
+    "at",
+    "be",
+    "by",
+    "for",
+    "from",
+    "has",
+    "he",
+    "in",
+    "is",
+    "it",
+    "its",
+    "of",
+    "on",
+    "that",
+    "the",
+    "to",
+    "was",
+    "will",
+    "with",
+    "we",
+    "this",
+    "these",
+    "those",
+    "been",
+    "being",
+    "have",
+    "had",
+    "having",
+    "do",
+    "does",
+    "did",
+    "but",
+    "if",
+    "or",
+    "because",
+    "until",
+    "while",
+    "can",
+    "could",
+    "would",
+    "should",
+    "may",
+    "might",
+    "must",
+    "shall",
 }
 
 # Academic generic words to filter out
 ACADEMIC_STOP_WORDS = {
     # Common academic terms
-    "paper", "study", "research", "approach", "method", "methods",
-    "propose", "proposed", "present", "presented", "show", "shows",
-    "shown", "demonstrate", "demonstrates", "demonstrated",
-    "results", "result", "based", "new", "novel", "using", "used", "use",
+    "paper",
+    "study",
+    "research",
+    "approach",
+    "method",
+    "methods",
+    "propose",
+    "proposed",
+    "present",
+    "presented",
+    "show",
+    "shows",
+    "shown",
+    "demonstrate",
+    "demonstrates",
+    "demonstrated",
+    "results",
+    "result",
+    "based",
+    "new",
+    "novel",
+    "using",
+    "used",
+    "use",
     # Generic technical terms
-    "model", "models", "data", "dataset", "datasets", "system", "systems",
-    "performance", "analysis", "problem", "problems", "solution", "solutions",
-    "algorithm", "algorithms", "framework", "frameworks", "implementation",
-    "evaluation", "experiment", "experiments", "experimental",
-    "effective", "efficient", "state", "art", "work", "works",
+    "model",
+    "models",
+    "data",
+    "dataset",
+    "datasets",
+    "system",
+    "systems",
+    "performance",
+    "analysis",
+    "problem",
+    "problems",
+    "solution",
+    "solutions",
+    "algorithm",
+    "algorithms",
+    "framework",
+    "frameworks",
+    "implementation",
+    "evaluation",
+    "experiment",
+    "experiments",
+    "experimental",
+    "effective",
+    "efficient",
+    "state",
+    "art",
+    "work",
+    "works",
     # Comparison/evaluation words
-    "better", "best", "improve", "improved", "improving", "improvement",
-    "achieve", "achieved", "achieves", "achieving", "outperform", "outperforms",
+    "better",
+    "best",
+    "improve",
+    "improved",
+    "improving",
+    "improvement",
+    "achieve",
+    "achieved",
+    "achieves",
+    "achieving",
+    "outperform",
+    "outperforms",
     # Generic actions
-    "develop", "developed", "developing", "design", "designed", "designing",
-    "introduce", "introduced", "introducing", "apply", "applied", "applying",
+    "develop",
+    "developed",
+    "developing",
+    "design",
+    "designed",
+    "designing",
+    "introduce",
+    "introduced",
+    "introducing",
+    "apply",
+    "applied",
+    "applying",
     # Quantifiers
-    "different", "various", "several", "multiple", "many", "some", "other",
-    "first", "second", "third", "one", "two", "three",
+    "different",
+    "various",
+    "several",
+    "multiple",
+    "many",
+    "some",
+    "other",
+    "first",
+    "second",
+    "third",
+    "one",
+    "two",
+    "three",
 }
 
 # XML/MathML artifacts to filter out (appear in corrupted paper data)
 XML_ARTIFACT_WORDS = {
     # MathML namespace artifacts
-    "mml", "xmlns", "xlink", "mathml", "href",
+    "mml",
+    "xmlns",
+    "xlink",
+    "mathml",
+    "href",
     # URL fragments
-    "http", "https", "www", "org", "com", "net",
+    "http",
+    "https",
+    "www",
+    "org",
+    "com",
+    "net",
     # Common XML element names that leak into text
-    "inline", "formula", "annotation", "semantic", "semantics",
-    "mi", "mo", "mn", "ms", "mrow", "msup", "msub", "mfrac", "mroot",
-    "mtable", "mtr", "mtd", "mtext", "mspace", "mover", "munder",
+    "inline",
+    "formula",
+    "annotation",
+    "semantic",
+    "semantics",
+    "mi",
+    "mo",
+    "mn",
+    "ms",
+    "mrow",
+    "msup",
+    "msub",
+    "mfrac",
+    "mroot",
+    "mtable",
+    "mtr",
+    "mtd",
+    "mtext",
+    "mspace",
+    "mover",
+    "munder",
     # HTML artifacts
-    "div", "span", "class", "style", "width", "height",
-    "img", "src", "alt", "href", "rel",
+    "div",
+    "span",
+    "class",
+    "style",
+    "width",
+    "height",
+    "img",
+    "src",
+    "alt",
+    "rel",
     # LaTeX artifacts
-    "tex", "latex", "mathrm", "mathbf", "mathit", "textit", "textbf",
+    "tex",
+    "latex",
+    "mathrm",
+    "mathbf",
+    "mathit",
+    "textit",
+    "textbf",
 }
 
 # Combined stopwords
@@ -175,15 +334,11 @@ def generate_cluster_label_tfidf(
 
     # Build cluster text (title weighted 2x)
     cluster_text = " ".join(
-        f"{p.get('title', '')} {p.get('title', '')} {p.get('abstract', '')}"
-        for p in cluster_papers
+        f"{p.get('title', '')} {p.get('title', '')} {p.get('abstract', '')}" for p in cluster_papers
     )
 
     # Build corpus from all papers
-    all_texts = [
-        f"{p.get('title', '')} {p.get('abstract', '')}"
-        for p in all_papers
-    ]
+    all_texts = [f"{p.get('title', '')} {p.get('abstract', '')}" for p in all_papers]
 
     # Add cluster text to corpus if not already there
     if cluster_text not in all_texts:
@@ -216,11 +371,11 @@ def generate_cluster_label_tfidf(
 
         # Minimum TF-IDF score threshold for quality n-grams
         # Below this, terms are too weak to form coherent labels
-        MIN_NGRAM_SCORE = 0.02
+        min_ngram_score = 0.02
 
         # Select top terms, filtering stopwords and avoiding word overlap
-        candidates = []
-        used_words: set = set()  # Track words already in label to avoid redundancy
+        candidates: list[str] = []
+        used_words: set[str] = set()  # Track words already in label to avoid redundancy
 
         def _count_total_words() -> int:
             """Count actual words in candidates, not number of terms."""
@@ -228,7 +383,7 @@ def generate_cluster_label_tfidf(
 
         # First pass: prefer multi-word n-grams (more specific)
         for idx in top_indices:
-            if scores[idx] < MIN_NGRAM_SCORE:
+            if scores[idx] < min_ngram_score:
                 break  # Stop if TF-IDF scores too weak for coherent labels
 
             term = feature_names[idx]
@@ -261,12 +416,12 @@ def generate_cluster_label_tfidf(
         # Second pass: add single words only if highly distinctive
         # Use a much higher threshold (4x) to filter out generic terms like "Well"
         # but allow highly distinctive terms like "BERT" or "Quantum"
-        MIN_SINGLE_WORD_SCORE = MIN_NGRAM_SCORE * 4  # 0.08
+        min_single_word_score = min_ngram_score * 4  # 0.08
 
         if _count_total_words() < max_label_words:
             for idx in top_indices:
                 # Much stricter threshold for single words
-                if scores[idx] < MIN_SINGLE_WORD_SCORE:
+                if scores[idx] < min_single_word_score:
                     break
 
                 term = feature_names[idx]

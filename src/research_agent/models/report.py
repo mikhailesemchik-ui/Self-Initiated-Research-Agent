@@ -28,21 +28,11 @@ class ResearchReport(BaseModel):
         description="Unique report ID",
     )
     query: str = Field(..., description="Research query")
-    criteria: Dict[str, float] = Field(
-        ..., description="Ranking weights used (rel, recency, cite)"
-    )
-    top_papers: List[ScoredPaper] = Field(
-        ..., min_length=1, description="Top-ranked papers"
-    )
-    clusters: List[TopicCluster] = Field(
-        ..., min_length=1, description="Topic clusters"
-    )
-    synthesis_md: str = Field(
-        ..., min_length=1, description="Synthesis markdown with citations"
-    )
-    gaps_md: str = Field(
-        ..., min_length=1, description="Research gaps markdown"
-    )
+    criteria: Dict[str, float] = Field(..., description="Ranking weights used (rel, recency, cite)")
+    top_papers: List[ScoredPaper] = Field(..., min_length=1, description="Top-ranked papers")
+    clusters: List[TopicCluster] = Field(..., min_length=1, description="Topic clusters")
+    synthesis_md: str = Field(..., min_length=1, description="Synthesis markdown with citations")
+    gaps_md: str = Field(..., min_length=1, description="Research gaps markdown")
     created_at: datetime = Field(
         default_factory=datetime.now,
         description="Report creation timestamp",

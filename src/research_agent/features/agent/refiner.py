@@ -2,7 +2,7 @@
 
 import logging
 import re
-from typing import Dict, List, Optional
+from typing import Any, Dict
 
 logger = logging.getLogger(__name__)
 
@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 def refine_query(
     original_query: str,
     answers: Dict[str, str],
-) -> Dict[str, any]:
+) -> Dict[str, Any]:
     """
     Refine search query and filters based on user answers.
 
@@ -50,14 +50,12 @@ def refine_query(
         if year_match:
             refined["year_min"] = int(year_match.group(1))
             refined["year_max"] = int(year_match.group(2))
-            logger.debug(
-                f"Refined year range: {refined['year_min']}-{refined['year_max']}"
-            )
+            logger.debug(f"Refined year range: {refined['year_min']}-{refined['year_max']}")
 
     # Process topic focus answer
     if "topic_focus" in answers:
         topic = answers["topic_focus"]
-        if topic != "All topics equally" and topic != "All topics":
+        if topic not in {"All topics equally", "All topics"}:
             # Add topic keywords to query
             refined["query"] = f"{original_query} {topic}"
             refined["topic_filter"] = topic
@@ -105,9 +103,7 @@ def refine_query(
                 refined["sources"] = ["s2"]
                 logger.debug("Refined to S2 only")
 
-    logger.info(
-        f"Refined query: '{refined['query']}' with {len(refined) - 1} filters"
-    )
+    logger.info(f"Refined query: '{refined['query']}' with {len(refined) - 1} filters")
 
     return refined
 

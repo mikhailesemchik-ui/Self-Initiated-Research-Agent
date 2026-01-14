@@ -40,15 +40,17 @@ def export_papers_to_csv(papers: List[Paper], output_path: str) -> str:
         writer.writeheader()
 
         for paper in papers:
-            writer.writerow({
-                "paper_id": paper.paper_id,
-                "title": paper.title,
-                "abstract": paper.abstract,
-                "year": paper.year or "",
-                "citations": paper.citations or 0,
-                "url": paper.url,
-                "source": paper.source,
-            })
+            writer.writerow(
+                {
+                    "paper_id": paper.paper_id,
+                    "title": paper.title,
+                    "abstract": paper.abstract,
+                    "year": paper.year or "",
+                    "citations": paper.citations or 0,
+                    "url": paper.url,
+                    "source": paper.source,
+                }
+            )
 
     return str(path.absolute())
 
@@ -120,18 +122,20 @@ def export_scored_papers_to_csv(
         writer.writeheader()
 
         for rank, paper in enumerate(scored_papers, 1):
-            writer.writerow({
-                "rank": rank,
-                "paper_id": paper.paper_id,
-                "title": paper.title,
-                "year": paper.year or "",
-                "citations": paper.citations or 0,
-                "total_score": f"{paper.total_score:.3f}",
-                "relevance_score": f"{paper.rel_score:.3f}",
-                "recency_score": f"{paper.recency_score:.3f}",
-                "citation_score": f"{paper.cite_score:.3f}",
-                "url": paper.url,
-                "source": paper.source,
-            })
+            writer.writerow(
+                {
+                    "rank": rank,
+                    "paper_id": paper.paper_id,
+                    "title": paper.title,
+                    "year": paper.year or "",
+                    "citations": paper.citations or 0,
+                    "total_score": f"{paper.total_score:.3f}",
+                    "relevance_score": f"{paper.rel_score:.3f}",
+                    "recency_score": f"{paper.recency_score:.3f}",
+                    "citation_score": f"{paper.cite_score:.3f}",
+                    "url": paper.url,
+                    "source": paper.source,
+                }
+            )
 
     return str(path.absolute())

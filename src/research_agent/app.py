@@ -19,7 +19,6 @@ from .features.export.pdf_exporter import export_synthesis_to_pdf
 from .features.processing import process_paper_pipeline
 from .features.ranking import get_scorer
 from .features.synthesis import find_research_gaps, generate_synthesis
-from .models.paper import Paper
 
 logger = logging.getLogger(__name__)
 
@@ -223,7 +222,7 @@ def display_run_history() -> str:
     history_text = f"### 📜 Run History\n\n**{len(history)} recent research runs:**\n\n"
 
     for i, run in enumerate(history, 1):
-        history_text += f"---\n\n"
+        history_text += "---\n\n"
         history_text += f"#### Run {i}: {run['query']}\n"
         history_text += f"📅 **{run['timestamp']}**\n\n"
         history_text += f"- Papers found: **{run['papers_found']}**\n"
@@ -242,10 +241,7 @@ def get_run_choices() -> List[str]:
     if not history:
         return []
 
-    return [
-        f"Run {i}: {run['query']} ({run['timestamp']})"
-        for i, run in enumerate(history, 1)
-    ]
+    return [f"Run {i}: {run['query']} ({run['timestamp']})" for i, run in enumerate(history, 1)]
 
 
 def compare_runs(run1_index: str, run2_index: str) -> Tuple[str, str, str]:
@@ -277,24 +273,24 @@ def compare_runs(run1_index: str, run2_index: str) -> Tuple[str, str, str]:
         run2 = history[idx2]
 
         # Create side-by-side comparison
-        report1 = f"""### Run {idx1 + 1}: {run1['query']}
-**{run1['timestamp']}**
+        report1 = f"""### Run {idx1 + 1}: {run1["query"]}
+**{run1["timestamp"]}**
 
-**Papers:** {run1['papers_found']} found, {run1['papers_ranked']} ranked
-**Clusters:** {run1['clusters_found']}
+**Papers:** {run1["papers_found"]} found, {run1["papers_ranked"]} ranked
+**Clusters:** {run1["clusters_found"]}
 
 **Synthesis Preview:**
-{run1.get('synthesis_preview', 'N/A')}
+{run1.get("synthesis_preview", "N/A")}
 """
 
-        report2 = f"""### Run {idx2 + 1}: {run2['query']}
-**{run2['timestamp']}**
+        report2 = f"""### Run {idx2 + 1}: {run2["query"]}
+**{run2["timestamp"]}**
 
-**Papers:** {run2['papers_found']} found, {run2['papers_ranked']} ranked
-**Clusters:** {run2['clusters_found']}
+**Papers:** {run2["papers_found"]} found, {run2["papers_ranked"]} ranked
+**Clusters:** {run2["clusters_found"]}
 
 **Synthesis Preview:**
-{run2.get('synthesis_preview', 'N/A')}
+{run2.get("synthesis_preview", "N/A")}
 """
 
         # Generate diff
@@ -417,9 +413,7 @@ def validate_step(step: int) -> bool:
     return False
 
 
-def validate_search_inputs(
-    query: str, year_min: int, year_max: int
-) -> Tuple[Dict, str]:
+def validate_search_inputs(query: str, year_min: int, year_max: int) -> Tuple[Dict, str]:
     """
     Validate search inputs and return button state + message.
 
@@ -571,9 +565,6 @@ async def search_papers_wizard(
     from datetime import datetime
 
     try:
-        # Show loading state
-        loading_msg = "🔄 Fetching papers from arXiv and Semantic Scholar..."
-
         raw_papers = []
         now = datetime.now().strftime("%H:%M:%S")
 
@@ -729,9 +720,7 @@ async def search_papers_wizard(
             limit=limit,
         )
 
-        logger.info(
-            f"Pipeline complete: {len(raw_papers)} raw → {len(papers)} final papers"
-        )
+        logger.info(f"Pipeline complete: {len(raw_papers)} raw → {len(papers)} final papers")
 
         if not papers:
             gr.Warning(
@@ -945,35 +934,33 @@ async def cluster_papers_wizard(n_clusters: int) -> Tuple[str, Dict]:
             wizard_state["completed_steps"].append(2)
 
         # Create enhanced cluster visualization with paper details
-        cluster_text = f"### ✅ Clustering Complete\n\n**{len(clusters)} topic clusters identified:**\n\n"
+        cluster_text = (
+            f"### ✅ Clustering Complete\n\n**{len(clusters)} topic clusters identified:**\n\n"
+        )
 
         # Create paper lookup dict for quick access (use scored_papers for P0-3 fix)
         paper_dict = {p.paper_id: p for p in scored_papers}
 
         for i, cluster in enumerate(clusters, 1):
-            cluster_text += f"---\n\n"
+            cluster_text += "---\n\n"
             cluster_text += f"#### 📁 Cluster {i}: {cluster.label}\n"
             cluster_text += f"**{len(cluster.paper_ids)} papers** in this topic\n\n"
 
             # Get papers in this cluster
-            cluster_papers = [
-                paper_dict[pid] for pid in cluster.paper_ids if pid in paper_dict
-            ]
+            cluster_papers = [paper_dict[pid] for pid in cluster.paper_ids if pid in paper_dict]
 
             # Show top 5 papers from this cluster
             display_limit = min(5, len(cluster_papers))
             cluster_text += f"**Top {display_limit} papers:**\n\n"
 
             for j, paper in enumerate(cluster_papers[:display_limit], 1):
-                cluster_text += f"{j}. **{paper.title[:80]}{'...' if len(paper.title) > 80 else ''}**\n"
-                cluster_text += f"   - Year: {paper.year or 'N/A'} | "
                 cluster_text += (
-                    f"Citations: {paper.citations or 0} | Source: {paper.source}\n"
+                    f"{j}. **{paper.title[:80]}{'...' if len(paper.title) > 80 else ''}**\n"
                 )
+                cluster_text += f"   - Year: {paper.year or 'N/A'} | "
+                cluster_text += f"Citations: {paper.citations or 0} | Source: {paper.source}\n"
                 if paper.abstract:
-                    cluster_text += (
-                        f"   - *{paper.abstract[:150]}{'...' if len(paper.abstract) > 150 else ''}*\n"
-                    )
+                    cluster_text += f"   - *{paper.abstract[:150]}{'...' if len(paper.abstract) > 150 else ''}*\n"
                 cluster_text += "\n"
 
             if len(cluster_papers) > display_limit:
@@ -1003,9 +990,7 @@ async def generate_report_wizard() -> Tuple[str, str, str, Dict]:
         query = wizard_state.get("query", "")
 
         if not scored_papers:
-            gr.Warning(
-                "⚠️ No papers to analyze. Please complete Step 2 (ranking) first."
-            )
+            gr.Warning("⚠️ No papers to analyze. Please complete Step 2 (ranking) first.")
             return (
                 "### ⚠️ No papers available",
                 "",
@@ -1152,7 +1137,8 @@ def apply_refinements_wizard(
         year_min = refined.get("year_min")
         year_max = refined.get("year_max")
         filtered_papers = [
-            p for p in filtered_papers
+            p
+            for p in filtered_papers
             if p.year is not None
             and (year_min is None or p.year >= year_min)
             and (year_max is None or p.year <= year_max)
@@ -1162,19 +1148,13 @@ def apply_refinements_wizard(
     # Filter by citation threshold if specified
     if "min_citations" in refined:
         min_citations = refined["min_citations"]
-        filtered_papers = [
-            p for p in filtered_papers
-            if (p.citations or 0) >= min_citations
-        ]
+        filtered_papers = [p for p in filtered_papers if (p.citations or 0) >= min_citations]
         applied_filters.append(f"Min citations: {min_citations}")
 
     # Filter by source if specified
     if "sources" in refined:
         allowed_sources = refined["sources"]
-        filtered_papers = [
-            p for p in filtered_papers
-            if p.source in allowed_sources
-        ]
+        filtered_papers = [p for p in filtered_papers if p.source in allowed_sources]
         applied_filters.append(f"Sources: {', '.join(allowed_sources)}")
 
     # Filter by topic if specified (check if paper is in that cluster)
@@ -1182,15 +1162,10 @@ def apply_refinements_wizard(
         topic = refined["topic_filter"]
         clusters = wizard_state.get("clusters", [])
         # Find cluster with matching label
-        matching_cluster = next(
-            (c for c in clusters if c.label.lower() == topic.lower()), None
-        )
+        matching_cluster = next((c for c in clusters if c.label.lower() == topic.lower()), None)
         if matching_cluster:
             cluster_paper_ids = set(matching_cluster.paper_ids)
-            filtered_papers = [
-                p for p in filtered_papers
-                if p.paper_id in cluster_paper_ids
-            ]
+            filtered_papers = [p for p in filtered_papers if p.paper_id in cluster_paper_ids]
             applied_filters.append(f"Topic: {topic}")
 
     # Check if we have enough papers after filtering
@@ -1207,9 +1182,7 @@ def apply_refinements_wizard(
     wizard_state["scored_papers"] = filtered_papers
     wizard_state["refined_query"] = refined.get("query", original_query)
 
-    logger.info(
-        f"Applied refinements: {len(filtered_papers)}/{original_count} papers remain"
-    )
+    logger.info(f"Applied refinements: {len(filtered_papers)}/{original_count} papers remain")
 
     gr.Info(f"✅ Refinements applied! {len(filtered_papers)} papers selected.")
 
@@ -1274,9 +1247,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
 
     # Run History Viewer
     with gr.Accordion("📜 Run History", open=False):
-        gr.Markdown(
-            "*View your previous research runs. History is saved after completing Step 4.*"
-        )
+        gr.Markdown("*View your previous research runs. History is saved after completing Step 4.*")
         view_history_btn = gr.Button("🔄 Refresh History", size="sm")
         history_display = gr.Markdown(value=display_run_history())
 
@@ -1342,12 +1313,8 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
 
             with gr.Column(scale=1):
                 gr.Markdown("#### 📅 Default Year Range")
-                settings_year_min = gr.Number(
-                    label="Default Year Min", value=2020, precision=0
-                )
-                settings_year_max = gr.Number(
-                    label="Default Year Max", value=2024, precision=0
-                )
+                settings_year_min = gr.Number(label="Default Year Min", value=2020, precision=0)
+                settings_year_max = gr.Number(label="Default Year Max", value=2024, precision=0)
 
         with gr.Row():
             load_settings_btn = gr.Button("🔄 Load Current Settings", size="sm")
@@ -1388,9 +1355,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
                 scale=1,
             )
             # P1-12 fix: Disable save button initially (no name)
-            save_search_preset_btn = gr.Button(
-                "💾 Save", size="sm", scale=1, interactive=False
-            )
+            save_search_preset_btn = gr.Button("💾 Save", size="sm", scale=1, interactive=False)
 
         search_preset_status = gr.Markdown(
             "ℹ️ *Load a preset or save your current search parameters*", visible=True
@@ -1427,9 +1392,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
                 )
             with gr.Column(scale=1):
                 gr.Markdown("#### 📄 Paper Preview")
-                gr.Markdown(
-                    "*Paper details will appear here*"
-                )
+                gr.Markdown("*Paper details will appear here*")
                 search_preview_help = gr.Markdown(
                     "After searching, you can review papers before proceeding to ranking.",
                     visible=True,
@@ -1461,9 +1424,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
             preset_academic_btn = gr.Button("🎓 Academic", size="sm", scale=1)
             preset_exploratory_btn = gr.Button("🔍 Exploratory", size="sm", scale=1)
 
-        preset_status = gr.Markdown(
-            "ℹ️ *Choose a preset or adjust sliders manually*", visible=True
-        )
+        preset_status = gr.Markdown("ℹ️ *Choose a preset or adjust sliders manually*", visible=True)
 
         with gr.Row():
             weight_rel = gr.Slider(
@@ -1472,14 +1433,10 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
             weight_recency = gr.Slider(
                 0, 1, value=0.2, step=0.1, label="Recency Weight (publication year)"
             )
-            weight_cite = gr.Slider(
-                0, 1, value=0.2, step=0.1, label="Citation Weight (impact)"
-            )
+            weight_cite = gr.Slider(0, 1, value=0.2, step=0.1, label="Citation Weight (impact)")
 
         with gr.Row():
-            k_papers = gr.Number(
-                label="Top K Papers to Keep", value=30, precision=0, scale=1
-            )
+            k_papers = gr.Number(label="Top K Papers to Keep", value=30, precision=0, scale=1)
             rank_btn = gr.Button("📊 Rank Papers", variant="primary", size="lg")
 
         rank_status = gr.Markdown()
@@ -1494,9 +1451,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
                 )
             with gr.Column(scale=1):
                 gr.Markdown("#### 📄 Paper Preview")
-                gr.Markdown(
-                    "*Click on a paper row in the table to see details here*"
-                )
+                gr.Markdown("*Click on a paper row in the table to see details here*")
                 rank_preview_title = gr.Textbox(
                     label="Title", lines=2, interactive=False, visible=False
                 )
@@ -1562,9 +1517,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
             """)
 
         gr.Markdown("### 🎯 Topic Clustering")
-        gr.Markdown(
-            "Group papers by topic. Set to 0 for automatic cluster detection."
-        )
+        gr.Markdown("Group papers by topic. Set to 0 for automatic cluster detection.")
 
         with gr.Row():
             n_clusters = gr.Number(
@@ -1599,9 +1552,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
                 apply_refinements_btn = gr.Button(
                     "✨ Apply Refinements", variant="primary", size="lg"
                 )
-                skip_refinements_btn = gr.Button(
-                    "⏭️ Skip to Report", variant="secondary", size="lg"
-                )
+                skip_refinements_btn = gr.Button("⏭️ Skip to Report", variant="secondary", size="lg")
 
             refinement_status = gr.Markdown()
 
@@ -1612,9 +1563,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
             "Generate your research synthesis and export the results in your preferred format."
         )
 
-        report_btn = gr.Button(
-            "📄 Generate Report", variant="primary", size="lg"
-        )
+        report_btn = gr.Button("📄 Generate Report", variant="primary", size="lg")
 
         report_status = gr.Markdown()
 
@@ -1627,9 +1576,7 @@ with gr.Blocks(title="Research Agent - Wizard", theme=gr.themes.Soft()) as demo:
                 gaps_output = gr.Markdown()
 
         gr.Markdown("### 📥 Export Options")
-        gr.Markdown(
-            "Download your research report in Markdown, CSV, or PDF format."
-        )
+        gr.Markdown("Download your research report in Markdown, CSV, or PDF format.")
 
         with gr.Row():
             export_md_btn = gr.Button("📄 Download Markdown", size="lg")

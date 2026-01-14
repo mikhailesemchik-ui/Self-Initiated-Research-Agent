@@ -253,7 +253,8 @@ def gate_papers_by_relevance(
                     paper_id=paper.paper_id,
                     title=paper.title,
                     score=round(score, 4),
-                    reason="below_hard_threshold" if effective_hard == hard_threshold
+                    reason="below_hard_threshold"
+                    if effective_hard == hard_threshold
                     else "phrase_mismatch",
                 )
             )
@@ -269,8 +270,7 @@ def gate_papers_by_relevance(
             # TODO: Implement LLM relevance check for ambiguous papers
             # For now, accept them (conservative approach)
             logger.warning(
-                f"LLM fallback not yet implemented. "
-                f"Accepting {len(ambiguous)} ambiguous papers."
+                f"LLM fallback not yet implemented. Accepting {len(ambiguous)} ambiguous papers."
             )
             for paper, _score in ambiguous:
                 accepted.append(paper)

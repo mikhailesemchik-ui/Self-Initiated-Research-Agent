@@ -1,7 +1,6 @@
 """Error handlers for FastAPI application."""
 
 import logging
-from typing import Any, Dict
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -59,9 +58,7 @@ async def pydantic_validation_exception_handler(
     )
 
 
-async def general_exception_handler(
-    request: Request, exc: Exception
-) -> JSONResponse:
+async def general_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """
     Handle uncaught exceptions.
 

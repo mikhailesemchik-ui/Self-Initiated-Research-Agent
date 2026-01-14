@@ -4,8 +4,6 @@ Comprehensive tests for clarifying question generation.
 Tests verify that appropriate questions are generated based on search results.
 """
 
-import pytest
-
 from ..clarifier import generate_clarifying_questions
 
 

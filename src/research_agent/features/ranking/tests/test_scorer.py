@@ -203,8 +203,12 @@ class TestPaperScorerCitations:
         )
 
         # With logarithmic scaling, 10x citations shouldn't give 10x score
-        score_100 = scored[1].cite_score if scored[1].paper_id == "test:100" else scored[0].cite_score
-        score_1000 = scored[0].cite_score if scored[0].paper_id == "test:1000" else scored[1].cite_score
+        score_100 = (
+            scored[1].cite_score if scored[1].paper_id == "test:100" else scored[0].cite_score
+        )
+        score_1000 = (
+            scored[0].cite_score if scored[0].paper_id == "test:1000" else scored[1].cite_score
+        )
 
         # 10x more citations should give less than 2x the score (due to log)
         assert score_1000 < score_100 * 2
@@ -266,7 +270,9 @@ class TestPaperScorerRelevance:
 
         # ML paper should have higher relevance than quantum paper
         ml_score = scored[0].rel_score if scored[0].paper_id == "test:ml" else scored[1].rel_score
-        quantum_score = scored[1].rel_score if scored[1].paper_id == "test:quantum" else scored[0].rel_score
+        quantum_score = (
+            scored[1].rel_score if scored[1].paper_id == "test:quantum" else scored[0].rel_score
+        )
 
         assert ml_score > quantum_score
 
@@ -331,7 +337,11 @@ class TestPaperScorerSorting:
         """Test papers are sorted by total_score descending."""
         scorer = PaperScorer()
         scored = scorer.score_papers(
-            sample_papers, query="machine learning", weight_rel=0.6, weight_recency=0.2, weight_cite=0.2
+            sample_papers,
+            query="machine learning",
+            weight_rel=0.6,
+            weight_recency=0.2,
+            weight_cite=0.2,
         )
 
         # Check sorted in descending order
@@ -342,7 +352,11 @@ class TestPaperScorerSorting:
         """Test highest scoring paper is first."""
         scorer = PaperScorer()
         scored = scorer.score_papers(
-            sample_papers, query="machine learning", weight_rel=0.6, weight_recency=0.2, weight_cite=0.2
+            sample_papers,
+            query="machine learning",
+            weight_rel=0.6,
+            weight_recency=0.2,
+            weight_cite=0.2,
         )
 
         # First paper should have highest score

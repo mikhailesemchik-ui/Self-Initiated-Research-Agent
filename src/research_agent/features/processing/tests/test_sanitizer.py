@@ -1,7 +1,5 @@
 """Tests for text sanitization module."""
 
-import pytest
-
 from ..sanitizer import (
     decode_html_entities,
     is_text_clean,

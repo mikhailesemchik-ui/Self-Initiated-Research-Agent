@@ -28,9 +28,7 @@ class TopicCluster(BaseModel):
     label: str = Field(
         ..., min_length=1, max_length=200, description="Auto-generated cluster label"
     )
-    paper_ids: List[str] = Field(
-        ..., min_length=1, description="IDs of papers in this cluster"
-    )
+    paper_ids: List[str] = Field(..., min_length=1, description="IDs of papers in this cluster")
     query: str = Field(..., description="Query used for clustering")
     created_at: datetime = Field(
         default_factory=datetime.now,

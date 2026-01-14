@@ -153,9 +153,7 @@ class SemanticScholarClient(BaseHTTPClient):
             logger.warning("Falling back to empty results")
             return []
 
-    def _build_year_filter(
-        self, year_from: Optional[int], year_to: Optional[int]
-    ) -> Optional[str]:
+    def _build_year_filter(self, year_from: Optional[int], year_to: Optional[int]) -> Optional[str]:
         """
         Build year filter string for S2 API.
 
@@ -184,7 +182,7 @@ class SemanticScholarClient(BaseHTTPClient):
         Returns:
             List[Paper]: Parsed papers
         """
-        papers = []
+        papers: list[Paper] = []
 
         # S2 response format: {"data": [{"paperId": "...", ...}]}
         if "data" not in data:

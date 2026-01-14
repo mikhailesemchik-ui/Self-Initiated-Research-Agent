@@ -1,7 +1,5 @@
 """Tests for citation verification."""
 
-import pytest
-
 from ..paper_cards import create_paper_cards
 from ..verifier import (
     extract_citations_from_text,

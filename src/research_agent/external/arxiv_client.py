@@ -88,9 +88,7 @@ class ArxivClient(BaseHTTPClient):
             logger.error(f"arXiv search failed: {e}")
             raise
 
-    def _build_query(
-        self, query: str, year_from: Optional[int], year_to: Optional[int]
-    ) -> str:
+    def _build_query(self, query: str, year_from: Optional[int], year_to: Optional[int]) -> str:
         """
         Build arXiv query string.
 

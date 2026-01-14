@@ -152,6 +152,7 @@ def test_export_scored_papers_to_csv_contains_score_headers(sample_scored_papers
 
         # Parse the data portion
         import io
+
         reader = csv.DictReader(io.StringIO("".join(data_lines)))
         headers = reader.fieldnames
 
@@ -176,6 +177,7 @@ def test_export_scored_papers_to_csv_contains_scores(sample_scored_papers):
 
         # Parse the data portion
         import io
+
         reader = csv.DictReader(io.StringIO("".join(data_lines)))
         rows = list(reader)
 

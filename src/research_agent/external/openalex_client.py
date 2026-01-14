@@ -130,9 +130,7 @@ class OpenAlexClient(BaseHTTPClient):
             logger.warning("Falling back to empty results")
             return []
 
-    def _build_year_filter(
-        self, year_from: Optional[int], year_to: Optional[int]
-    ) -> Optional[str]:
+    def _build_year_filter(self, year_from: Optional[int], year_to: Optional[int]) -> Optional[str]:
         """
         Build year filter string for OpenAlex API.
 
@@ -161,7 +159,7 @@ class OpenAlexClient(BaseHTTPClient):
         Returns:
             List[Paper]: Parsed papers
         """
-        papers = []
+        papers: list[Paper] = []
 
         # OpenAlex response format: {"results": [{...}, ...]}
         results = data.get("results", [])
@@ -201,7 +199,9 @@ class OpenAlexClient(BaseHTTPClient):
 
             # Reconstruct and sanitize abstract from inverted index
             abstract_inverted = item.get("abstract_inverted_index")
-            raw_abstract = self._reconstruct_abstract(abstract_inverted) if abstract_inverted else ""
+            raw_abstract = (
+                self._reconstruct_abstract(abstract_inverted) if abstract_inverted else ""
+            )
             abstract = sanitize_abstract(raw_abstract)
 
             # Skip papers without title or abstract

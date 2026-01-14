@@ -150,9 +150,7 @@ class DatabaseConnection:
         with self.connection() as conn:
             cursor = conn.cursor()
             try:
-                cursor.execute(
-                    "SELECT version FROM schema_version ORDER BY version DESC LIMIT 1"
-                )
+                cursor.execute("SELECT version FROM schema_version ORDER BY version DESC LIMIT 1")
                 row = cursor.fetchone()
                 return row["version"] if row else None
             except sqlite3.OperationalError:

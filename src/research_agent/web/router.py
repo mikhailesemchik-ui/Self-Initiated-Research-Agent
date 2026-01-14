@@ -34,6 +34,7 @@ logger = logging.getLogger(__name__)
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
+
 # Add markdown filter to templates
 def render_markdown(text: str) -> str:
     """Convert markdown text to HTML."""
@@ -350,8 +351,7 @@ async def htmx_rank(
         )
         state.rejection_log = rejection_log
         logger.info(
-            f"Relevance gate: {len(scored_papers)} papers passed, "
-            f"{len(rejection_log)} rejected"
+            f"Relevance gate: {len(scored_papers)} papers passed, {len(rejection_log)} rejected"
         )
 
     # Apply top_k limit
@@ -363,10 +363,7 @@ async def htmx_rank(
         paper_ids = [p.paper_id for p in state.scored_papers]
         abstracts = [p.abstract for p in state.scored_papers]
         # Include metadata for cluster label generation
-        metadatas = [
-            {"title": p.title, "abstract": p.abstract}
-            for p in state.scored_papers
-        ]
+        metadatas = [{"title": p.title, "abstract": p.abstract} for p in state.scored_papers]
         vector_store.add_papers(paper_ids, abstracts, metadatas)
         logger.info(f"Stored embeddings for {len(paper_ids)} papers")
     except Exception as e:
@@ -396,14 +393,10 @@ async def htmx_cluster(
     state = await get_session_state(request)
 
     if not state.scored_papers:
-        return HTMLResponse(
-            '<div class="text-red-400">No ranked papers. Please rank first.</div>'
-        )
+        return HTMLResponse('<div class="text-red-400">No ranked papers. Please rank first.</div>')
 
     if len(state.scored_papers) < 3:
-        return HTMLResponse(
-            '<div class="text-yellow-400">Need at least 3 papers to cluster.</div>'
-        )
+        return HTMLResponse('<div class="text-yellow-400">Need at least 3 papers to cluster.</div>')
 
     # Cluster papers
     try:
@@ -416,9 +409,7 @@ async def htmx_cluster(
         )
     except Exception as e:
         logger.error(f"Cluster request failed: {e}")
-        return HTMLResponse(
-            f'<div class="text-red-400">Clustering failed: {str(e)[:100]}</div>'
-        )
+        return HTMLResponse(f'<div class="text-red-400">Clustering failed: {str(e)[:100]}</div>')
 
     state.clusters = clusters
 
@@ -466,9 +457,7 @@ async def htmx_questions(request: Request):
     state = await get_session_state(request)
 
     if not state.scored_papers:
-        return HTMLResponse(
-            '<div class="text-yellow-400">No papers available for questions.</div>'
-        )
+        return HTMLResponse('<div class="text-yellow-400">No papers available for questions.</div>')
 
     # Generate clarifying questions
     questions = generate_clarifying_questions(
@@ -494,7 +483,7 @@ async def htmx_questions(request: Request):
     if not questions:
         return HTMLResponse(
             '<div class="text-gray-400 p-4">No clarifying questions needed. '
-            'Your search is already well-defined. You can proceed to the report.</div>'
+            "Your search is already well-defined. You can proceed to the report.</div>"
         )
 
     return templates.TemplateResponse(
@@ -522,9 +511,7 @@ async def htmx_apply_refinements(request: Request):
             answers[clean_key] = value
 
     if not answers:
-        return HTMLResponse(
-            '<div class="text-yellow-400">No answers selected.</div>'
-        )
+        return HTMLResponse('<div class="text-yellow-400">No answers selected.</div>')
 
     # Check if we have papers to filter
     if not state.scored_papers:
@@ -534,7 +521,7 @@ async def htmx_apply_refinements(request: Request):
             '<span class="material-icons text-yellow-400">warning</span>'
             '<p class="text-gray-300">No ranked papers available. '
             'Please <a href="/rank-cluster" class="text-blue-400 underline">'
-            'rank papers first</a>.</p></div>'
+            "rank papers first</a>.</p></div>"
         )
 
     # Save selected answers to state for visual persistence
@@ -562,9 +549,7 @@ async def htmx_apply_refinements(request: Request):
         year_min = refined.get("year_min", 1900)
         year_max = refined.get("year_max", 2100)
         before = len(filtered_papers)
-        filtered_papers = [
-            p for p in filtered_papers if year_min <= p.year <= year_max
-        ]
+        filtered_papers = [p for p in filtered_papers if year_min <= p.year <= year_max]
         filter_log.append(f"year({year_min}-{year_max}): {before}→{len(filtered_papers)}")
 
     # CL-03 FIX: Citation filter - allow papers with no citation data (None)
@@ -575,8 +560,7 @@ async def htmx_apply_refinements(request: Request):
         # Count papers with missing citation data
         missing_citations = sum(1 for p in filtered_papers if p.citations is None)
         filtered_papers = [
-            p for p in filtered_papers
-            if p.citations is None or p.citations >= min_citations
+            p for p in filtered_papers if p.citations is None or p.citations >= min_citations
         ]
         filter_log.append(
             f"citations(>={min_citations}): {before}→{len(filtered_papers)} "
@@ -587,9 +571,7 @@ async def htmx_apply_refinements(request: Request):
     if "sources" in refined:
         allowed_sources = refined["sources"]
         before = len(filtered_papers)
-        filtered_papers = [
-            p for p in filtered_papers if p.source in allowed_sources
-        ]
+        filtered_papers = [p for p in filtered_papers if p.source in allowed_sources]
         filter_log.append(f"sources({allowed_sources}): {before}→{len(filtered_papers)}")
 
     # CL-03 FIX: Topic filter - use keyword matching instead of exact substring
@@ -607,8 +589,7 @@ async def htmx_apply_refinements(request: Request):
                 title_lower = p.title.lower()
                 abstract_lower = (p.abstract or "").lower()
                 matching = [
-                    kw for kw in topic_keywords
-                    if kw in title_lower or kw in abstract_lower
+                    kw for kw in topic_keywords if kw in title_lower or kw in abstract_lower
                 ]
                 if matching:
                     new_filtered.append(p)
@@ -653,8 +634,8 @@ async def htmx_apply_refinements(request: Request):
             f'<span class="material-icons text-yellow-400">warning</span>'
             f'<p class="text-gray-300">No papers match your criteria. '
             f'Consider adjusting your filters or <a href="/report" class="text-blue-400 underline">'
-            f'generate report with all {original_count} papers</a>.</p>'
-            f'</div>'
+            f"generate report with all {original_count} papers</a>.</p>"
+            f"</div>"
         )
     else:
         return HTMLResponse(
@@ -662,9 +643,9 @@ async def htmx_apply_refinements(request: Request):
             f'border-green-500/50 rounded-lg">'
             f'<span class="material-icons text-green-400">check_circle</span>'
             f'<p class="text-gray-300">Refinements applied. '
-            f'<strong>{matched_count} of {original_count}</strong> papers match your criteria '
-            f'and will be used for synthesis.</p>'
-            f'</div>'
+            f"<strong>{matched_count} of {original_count}</strong> papers match your criteria "
+            f"and will be used for synthesis.</p>"
+            f"</div>"
         )
 
 
@@ -684,7 +665,7 @@ async def htmx_reset_answers(request: Request):
         'border-blue-500/50 rounded-lg">'
         '<span class="material-icons text-blue-400">check_circle</span>'
         '<p class="text-gray-300">Answers reset. Re-select your preferences and apply again.</p>'
-        '</div>'
+        "</div>"
     )
 
 
@@ -712,7 +693,7 @@ async def htmx_generate_report(request: Request):
     if not papers_for_report:
         return HTMLResponse(
             '<div class="text-red-400">No papers to synthesize. '
-            'Please rank papers first or adjust Clarify filters.</div>'
+            "Please rank papers first or adjust Clarify filters.</div>"
         )
 
     # P2: Track if we auto-cluster
@@ -999,9 +980,7 @@ async def htmx_restore_report(request: Request, run_id: str):
             break
 
     if not report:
-        return HTMLResponse(
-            '<div class="text-red-400">Report not found.</div>'
-        )
+        return HTMLResponse('<div class="text-red-400">Report not found.</div>')
 
     # Restore synthesis and gaps to current state
     state.synthesis = report.get("synthesis", "")
@@ -1058,5 +1037,5 @@ async def htmx_reset(request: Request):
         'border-blue-500/50 rounded-lg">'
         '<span class="material-icons text-blue-400">refresh</span>'
         '<p class="text-gray-300">Session reset. Ready for a new search.</p>'
-        '</div>'
+        "</div>"
     )

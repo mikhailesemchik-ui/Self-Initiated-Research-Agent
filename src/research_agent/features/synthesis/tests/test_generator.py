@@ -4,8 +4,6 @@ Comprehensive tests for synthesis generation.
 These tests verify that synthesis uses ONLY paper data without hallucination.
 """
 
-import pytest
-
 from ..generator import (
     analyze_methodologies,
     extract_first_sentence,
@@ -134,56 +132,36 @@ class TestAnalyzeMethodologies:
 class TestGenerateSynthesis:
     """Test synthesis generation."""
 
-    def test_generate_synthesis_with_papers(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_with_papers(self, sample_scored_papers, sample_clusters):
         """Test synthesis generation with papers."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         assert len(synthesis) > 0
         assert "machine learning" in synthesis.lower()
 
-    def test_generate_synthesis_includes_header(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_includes_header(self, sample_scored_papers, sample_clusters):
         """Test that synthesis includes header."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         assert "# Research Synthesis:" in synthesis
         assert "machine learning" in synthesis
 
-    def test_generate_synthesis_includes_paper_count(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_includes_paper_count(self, sample_scored_papers, sample_clusters):
         """Test that synthesis includes paper count."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         assert f"{len(sample_scored_papers)}" in synthesis
 
-    def test_generate_synthesis_includes_citations(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_includes_citations(self, sample_scored_papers, sample_clusters):
         """Test that synthesis includes citations."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         # Should include at least one paper ID
         assert any(paper.paper_id in synthesis for paper in sample_scored_papers)
 
-    def test_generate_synthesis_includes_clusters(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_includes_clusters(self, sample_scored_papers, sample_clusters):
         """Test that synthesis includes cluster information."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         # Should mention clusters
         assert "Topic Clusters" in synthesis or "clusters" in synthesis.lower()
@@ -192,13 +170,9 @@ class TestGenerateSynthesis:
         for cluster in sample_clusters:
             assert cluster.label in synthesis
 
-    def test_generate_synthesis_includes_methodologies(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_includes_methodologies(self, sample_scored_papers, sample_clusters):
         """Test that synthesis includes methodologies."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         assert "Methodologies" in synthesis or "methodolog" in synthesis.lower()
 
@@ -206,20 +180,14 @@ class TestGenerateSynthesis:
         self, sample_scored_papers, sample_clusters
     ):
         """Test that synthesis includes citation analysis."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         assert "Citation Analysis" in synthesis
         assert "Total Citations" in synthesis or "Average Citations" in synthesis
 
-    def test_generate_synthesis_includes_top_papers(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_includes_top_papers(self, sample_scored_papers, sample_clusters):
         """Test that synthesis includes top papers."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         assert "Top Papers" in synthesis or "top papers" in synthesis.lower()
 
@@ -233,33 +201,22 @@ class TestGenerateSynthesis:
 
         assert synthesis == "No papers found for synthesis."
 
-    def test_generate_synthesis_no_hallucination(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_no_hallucination(self, sample_scored_papers, sample_clusters):
         """Test that synthesis uses only paper data (no hallucination)."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         # All paper titles should appear in synthesis
         for paper in sample_scored_papers[:3]:  # Check first 3
             # Title should appear somewhere in synthesis
-            assert (
-                paper.title in synthesis
-                or paper.title.lower() in synthesis.lower()
-            )
+            assert paper.title in synthesis or paper.title.lower() in synthesis.lower()
 
         # All cluster labels should appear
         for cluster in sample_clusters:
             assert cluster.label in synthesis
 
-    def test_generate_synthesis_valid_markdown(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_generate_synthesis_valid_markdown(self, sample_scored_papers, sample_clusters):
         """Test that synthesis generates valid markdown."""
-        synthesis = generate_synthesis(
-            sample_scored_papers, sample_clusters, "machine learning"
-        )
+        synthesis = generate_synthesis(sample_scored_papers, sample_clusters, "machine learning")
 
         # Should have markdown headers
         assert "##" in synthesis

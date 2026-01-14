@@ -5,9 +5,10 @@ These tests are PRIORITY according to the implementation plan.
 Focus on: optimal k selection, k-means execution, minimum papers requirement, cluster assignment.
 """
 
+from unittest.mock import MagicMock, patch
+
 import numpy as np
 import pytest
-from unittest.mock import MagicMock, patch
 
 from ..clusterer import PaperClusterer, auto_select_k
 
@@ -174,9 +175,7 @@ class TestPaperClusterer:
         assert len(all_assigned_ids) == 10
 
     @patch("research_agent.features.clustering.clusterer.get_vector_store")
-    def test_cluster_papers_generates_labels(
-        self, mock_get_vector_store, sample_embeddings
-    ):
+    def test_cluster_papers_generates_labels(self, mock_get_vector_store, sample_embeddings):
         """Test that cluster labels are generated."""
         mock_store = MagicMock()
         mock_get_vector_store.return_value = mock_store
@@ -197,9 +196,7 @@ class TestPaperClusterer:
             assert len(cluster.label) > 0
 
     @patch("research_agent.features.clustering.clusterer.get_vector_store")
-    def test_cluster_papers_assigns_query(
-        self, mock_get_vector_store, sample_embeddings
-    ):
+    def test_cluster_papers_assigns_query(self, mock_get_vector_store, sample_embeddings):
         """Test that clusters have query assigned."""
         mock_store = MagicMock()
         mock_get_vector_store.return_value = mock_store
@@ -220,9 +217,7 @@ class TestPaperClusterer:
             assert cluster.query == query
 
     @patch("research_agent.features.clustering.clusterer.get_vector_store")
-    def test_cluster_assignment_correctness(
-        self, mock_get_vector_store, sample_embeddings
-    ):
+    def test_cluster_assignment_correctness(self, mock_get_vector_store, sample_embeddings):
         """Test that papers are assigned to correct clusters."""
         mock_store = MagicMock()
         mock_get_vector_store.return_value = mock_store

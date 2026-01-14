@@ -1,18 +1,16 @@
 """FastAPI routes for research agent API."""
 
 import logging
-from typing import List
 
 from fastapi import APIRouter, HTTPException, status
 
-from ..embeddings import get_encoder, get_vector_store
+from ..embeddings import get_vector_store
 from ..external import get_arxiv_client, get_s2_client
-from ..features.agent import generate_clarifying_questions, refine_query
+from ..features.agent import generate_clarifying_questions
 from ..features.clustering import get_clusterer
 from ..features.ranking import get_scorer
 from ..features.synthesis import find_research_gaps, generate_synthesis
-from ..models.cluster import TopicCluster
-from ..models.paper import Paper, ScoredPaper
+from ..models.paper import Paper
 from ..models.report import ResearchReport
 from ..models.requests import (
     ClusterRequest,
@@ -96,9 +94,7 @@ async def search_papers(request: SearchRequest) -> SearchResponse:
             vector_store = get_vector_store()
             paper_ids = [p.paper_id for p in papers]
             abstracts = [p.abstract for p in papers]
-            metadatas = [
-                {"title": p.title, "abstract": p.abstract} for p in papers
-            ]
+            metadatas = [{"title": p.title, "abstract": p.abstract} for p in papers]
 
             vector_store.add_papers(paper_ids, abstracts, metadatas)
             logger.info(f"Stored {len(papers)} papers in vector store")
@@ -116,7 +112,7 @@ async def search_papers(request: SearchRequest) -> SearchResponse:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Search failed: {str(e)}",
-        )
+        ) from e
 
 
 @router.post(
@@ -190,7 +186,7 @@ async def rank_papers(request: RankRequest) -> RankResponse:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Ranking failed: {str(e)}",
-        )
+        ) from e
 
 
 @router.post(
@@ -230,13 +226,13 @@ async def cluster_papers(request: ClusterRequest) -> ClusterResponse:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e),
-        )
+        ) from e
     except Exception as e:
         logger.exception(f"Clustering failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Clustering failed: {str(e)}",
-        )
+        ) from e
 
 
 @router.post(
@@ -310,9 +306,7 @@ async def generate_report(request: ReportRequest) -> ResearchReport:
         gaps_md = find_research_gaps(scored_papers, request.query)
 
         # Generate clarifying questions
-        questions = generate_clarifying_questions(
-            scored_papers, clusters, request.query
-        )
+        questions = generate_clarifying_questions(scored_papers, clusters, request.query)
 
         # Create report
         report = ResearchReport(
@@ -337,7 +331,7 @@ async def generate_report(request: ReportRequest) -> ResearchReport:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Report generation failed: {str(e)}",
-        )
+        ) from e
 
 
 @router.get("/health", status_code=status.HTTP_200_OK)

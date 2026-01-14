@@ -1,8 +1,8 @@
 """Tests for wizard flow functionality."""
 
+from unittest.mock import Mock
+
 import pytest
-from datetime import datetime
-from unittest.mock import Mock, patch
 
 from research_agent.app import (
     apply_ranking_preset,
@@ -24,52 +24,56 @@ from research_agent.app import (
 @pytest.fixture
 def reset_wizard_state():
     """Reset wizard state before each test."""
-    wizard_state.update({
-        "current_step": 1,
-        "completed_steps": [],
-        "can_proceed": False,
-        "papers": [],
-        "scored_papers": [],
-        "clusters": [],
-        "synthesis": "",
-        "gaps": "",
-        "clarifying_questions": [],
-        "query": "",
-        "saved_searches": {},
-        "run_history": [],
-        "settings": {
-            "embeddings_model": "BAAI/bge-small-en-v1.5",
-            "default_top_k": 30,
-            "cluster_min": 2,
-            "cluster_max": 10,
-            "default_year_min": 2020,
-            "default_year_max": 2024,
-        },
-    })
+    wizard_state.update(
+        {
+            "current_step": 1,
+            "completed_steps": [],
+            "can_proceed": False,
+            "papers": [],
+            "scored_papers": [],
+            "clusters": [],
+            "synthesis": "",
+            "gaps": "",
+            "clarifying_questions": [],
+            "query": "",
+            "saved_searches": {},
+            "run_history": [],
+            "settings": {
+                "embeddings_model": "BAAI/bge-small-en-v1.5",
+                "default_top_k": 30,
+                "cluster_min": 2,
+                "cluster_max": 10,
+                "default_year_min": 2020,
+                "default_year_max": 2024,
+            },
+        }
+    )
     yield
     # Cleanup after test
-    wizard_state.update({
-        "current_step": 1,
-        "completed_steps": [],
-        "can_proceed": False,
-        "papers": [],
-        "scored_papers": [],
-        "clusters": [],
-        "synthesis": "",
-        "gaps": "",
-        "clarifying_questions": [],
-        "query": "",
-        "saved_searches": {},
-        "run_history": [],
-        "settings": {
-            "embeddings_model": "BAAI/bge-small-en-v1.5",
-            "default_top_k": 30,
-            "cluster_min": 2,
-            "cluster_max": 10,
-            "default_year_min": 2020,
-            "default_year_max": 2024,
-        },
-    })
+    wizard_state.update(
+        {
+            "current_step": 1,
+            "completed_steps": [],
+            "can_proceed": False,
+            "papers": [],
+            "scored_papers": [],
+            "clusters": [],
+            "synthesis": "",
+            "gaps": "",
+            "clarifying_questions": [],
+            "query": "",
+            "saved_searches": {},
+            "run_history": [],
+            "settings": {
+                "embeddings_model": "BAAI/bge-small-en-v1.5",
+                "default_top_k": 30,
+                "cluster_min": 2,
+                "cluster_max": 10,
+                "default_year_min": 2020,
+                "default_year_max": 2024,
+            },
+        }
+    )
 
 
 class TestWizardStateManagement:
