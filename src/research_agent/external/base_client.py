@@ -232,9 +232,7 @@ class BaseHTTPClient:
         # All retries failed
         raise last_exception  # type: ignore
 
-    def _make_cache_key(
-        self, url: str, params: Optional[Dict[str, Any]] = None
-    ) -> str:
+    def _make_cache_key(self, url: str, params: Optional[Dict[str, Any]] = None) -> str:
         """
         Create cache key from URL and parameters.
 
@@ -289,9 +287,7 @@ class BaseHTTPClient:
                 return cached
 
         # Fetch from API
-        response = await self._fetch_with_retry(
-            url, method="GET", params=params, headers=headers
-        )
+        response = await self._fetch_with_retry(url, method="GET", params=params, headers=headers)
 
         # Cache successful response
         if use_cache and response.status_code == 200:

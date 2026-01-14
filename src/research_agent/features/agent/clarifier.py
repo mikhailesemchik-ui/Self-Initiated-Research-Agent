@@ -1,7 +1,7 @@
 """Generate clarifying questions based on search results."""
 
 import logging
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from ...models.cluster import TopicCluster
 from ...models.paper import ScoredPaper
@@ -13,7 +13,7 @@ def generate_clarifying_questions(
     papers: List[ScoredPaper],
     clusters: List[TopicCluster],
     query: str,
-) -> List[Dict[str, str]]:
+) -> List[Dict[str, Any]]:
     """
     Generate 3-5 clarifying questions based on search results.
 
@@ -53,24 +53,28 @@ def generate_clarifying_questions(
         max_year = max(years)
 
         if max_year - min_year > 2:  # Only ask if there's a meaningful range
-            questions.append({
-                "question": f"Results span {min_year}-{max_year}. Focus on specific period?",
-                "options": [
-                    f"Recent only ({max_year-2}-{max_year})",
-                    f"Last 5 years ({max_year-5}-{max_year})",
-                    "All years",
-                ],
-                "key": "year_range",
-            })
+            questions.append(
+                {
+                    "question": f"Results span {min_year}-{max_year}. Focus on specific period?",
+                    "options": [
+                        f"Recent only ({max_year - 2}-{max_year})",
+                        f"Last 5 years ({max_year - 5}-{max_year})",
+                        "All years",
+                    ],
+                    "key": "year_range",
+                }
+            )
 
     # Question 2: Topic focus (from clusters)
     if len(clusters) >= 2:
         cluster_labels = [c.label for c in clusters[:5]]  # Top 5 clusters
-        questions.append({
-            "question": f"Found {len(clusters)} topics. Which interests you most?",
-            "options": cluster_labels + ["All topics equally"],
-            "key": "topic_focus",
-        })
+        questions.append(
+            {
+                "question": f"Found {len(clusters)} topics. Which interests you most?",
+                "options": cluster_labels + ["All topics equally"],
+                "key": "topic_focus",
+            }
+        )
 
     # Question 3: Citation threshold
     citations = [p.citations or 0 for p in papers]
@@ -78,15 +82,17 @@ def generate_clarifying_questions(
     uncited_count = sum(1 for c in citations if c == 0)
 
     if uncited_count > len(papers) * 0.2:  # If >20% are uncited
-        questions.append({
-            "question": f"{uncited_count} papers have no citations yet. Include them?",
-            "options": [
-                "Include all papers",
-                f"Only cited papers (avg: {avg_citations:.0f} citations)",
-                "Only highly-cited (100+ citations)",
-            ],
-            "key": "citation_threshold",
-        })
+        questions.append(
+            {
+                "question": f"{uncited_count} papers have no citations yet. Include them?",
+                "options": [
+                    "Include all papers",
+                    f"Only cited papers (avg: {avg_citations:.0f} citations)",
+                    "Only highly-cited (100+ citations)",
+                ],
+                "key": "citation_threshold",
+            }
+        )
 
     # Question 4: Methodology preference
     # Check if papers mention different methodologies
@@ -101,11 +107,13 @@ def generate_clarifying_questions(
         method_types.append("Survey/Review")
 
     if len(method_types) >= 2:
-        questions.append({
-            "question": "What type of papers are you most interested in?",
-            "options": method_types + ["All types"],
-            "key": "methodology_type",
-        })
+        questions.append(
+            {
+                "question": "What type of papers are you most interested in?",
+                "options": method_types + ["All types"],
+                "key": "methodology_type",
+            }
+        )
 
     # Question 5: Source preference
     sources = [p.source for p in papers]
@@ -113,15 +121,17 @@ def generate_clarifying_questions(
     s2_count = sum(1 for s in sources if s == "s2")
 
     if arxiv_count > 0 and s2_count > 0:
-        questions.append({
-            "question": f"Found {arxiv_count} arXiv and {s2_count} S2 papers. Preference?",
-            "options": [
-                "arXiv preprints (faster, cutting-edge)",
-                "Semantic Scholar (peer-reviewed focus)",
-                "Both sources",
-            ],
-            "key": "source_preference",
-        })
+        questions.append(
+            {
+                "question": f"Found {arxiv_count} arXiv and {s2_count} S2 papers. Preference?",
+                "options": [
+                    "arXiv preprints (faster, cutting-edge)",
+                    "Semantic Scholar (peer-reviewed focus)",
+                    "Both sources",
+                ],
+                "key": "source_preference",
+            }
+        )
 
     # Limit to 5 questions
     questions = questions[:5]

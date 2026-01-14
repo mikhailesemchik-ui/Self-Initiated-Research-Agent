@@ -5,10 +5,11 @@ Tests P1-11: Export includes search/ranking parameters in headers.
 
 import os
 import tempfile
+
 import pytest
 
-from ....models.paper import ScoredPaper
 from ....models.cluster import TopicCluster
+from ....models.paper import ScoredPaper
 from ..csv_exporter import export_scored_papers_to_csv
 from ..markdown_exporter import export_synthesis_to_markdown
 
@@ -74,9 +75,7 @@ class TestP11CSVExportParams:
 
     def test_csv_includes_query_in_header(self, sample_scored_papers):
         """Test P1-11: CSV export includes query in header comments."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".csv", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -95,9 +94,7 @@ class TestP11CSVExportParams:
 
     def test_csv_includes_year_range_in_header(self, sample_scored_papers):
         """Test P1-11: CSV export includes year range in header."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".csv", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -117,9 +114,7 @@ class TestP11CSVExportParams:
 
     def test_csv_includes_weights_in_header(self, sample_scored_papers):
         """Test P1-11: CSV export includes ranking weights in header."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".csv", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -142,9 +137,7 @@ class TestP11CSVExportParams:
 
     def test_csv_includes_paper_count(self, sample_scored_papers):
         """Test P1-11: CSV export includes total paper count."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".csv", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -162,9 +155,7 @@ class TestP11CSVExportParams:
 
     def test_csv_contains_all_papers(self, sample_scored_papers):
         """Test that CSV contains all papers from the list."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".csv", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".csv", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -188,9 +179,7 @@ class TestP11MarkdownExportParams:
 
     def test_markdown_includes_year_range(self, sample_scored_papers, sample_clusters):
         """Test P1-11: Markdown export includes year range."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".md", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -214,9 +203,7 @@ class TestP11MarkdownExportParams:
 
     def test_markdown_includes_weights(self, sample_scored_papers, sample_clusters):
         """Test P1-11: Markdown export includes ranking weights."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".md", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -244,9 +231,7 @@ class TestP11MarkdownExportParams:
 
     def test_markdown_includes_query(self, sample_scored_papers, sample_clusters):
         """Test that markdown includes the query in title."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".md", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as tmp:
             output_path = tmp.name
 
         try:
@@ -266,13 +251,9 @@ class TestP11MarkdownExportParams:
         finally:
             os.unlink(output_path)
 
-    def test_markdown_includes_paper_and_cluster_count(
-        self, sample_scored_papers, sample_clusters
-    ):
+    def test_markdown_includes_paper_and_cluster_count(self, sample_scored_papers, sample_clusters):
         """Test that markdown includes paper and cluster counts."""
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".md", delete=False
-        ) as tmp:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as tmp:
             output_path = tmp.name
 
         try:

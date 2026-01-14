@@ -84,9 +84,7 @@ def export_synthesis_to_pdf(
     import tempfile
 
     # Create temporary markdown file
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".md", delete=False, encoding="utf-8"
-    ) as tmp:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False, encoding="utf-8") as tmp:
         tmp_md_path = tmp.name
 
     try:

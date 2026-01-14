@@ -64,9 +64,7 @@ def sample_clusters():
     ]
 
 
-def test_export_synthesis_to_markdown_creates_file(
-    sample_scored_papers, sample_clusters
-):
+def test_export_synthesis_to_markdown_creates_file(sample_scored_papers, sample_clusters):
     """Test that markdown export creates a file."""
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "report.md"
@@ -84,9 +82,7 @@ def test_export_synthesis_to_markdown_creates_file(
         assert Path(result).suffix == ".md"
 
 
-def test_export_synthesis_to_markdown_contains_query(
-    sample_scored_papers, sample_clusters
-):
+def test_export_synthesis_to_markdown_contains_query(sample_scored_papers, sample_clusters):
     """Test that exported markdown contains the query."""
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "report.md"
@@ -104,9 +100,7 @@ def test_export_synthesis_to_markdown_contains_query(
         assert "machine learning" in content
 
 
-def test_export_synthesis_to_markdown_contains_synthesis(
-    sample_scored_papers, sample_clusters
-):
+def test_export_synthesis_to_markdown_contains_synthesis(sample_scored_papers, sample_clusters):
     """Test that exported markdown contains synthesis content."""
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "report.md"
@@ -126,9 +120,7 @@ def test_export_synthesis_to_markdown_contains_synthesis(
         assert "This is the synthesis content." in content
 
 
-def test_export_synthesis_to_markdown_contains_gaps(
-    sample_scored_papers, sample_clusters
-):
+def test_export_synthesis_to_markdown_contains_gaps(sample_scored_papers, sample_clusters):
     """Test that exported markdown contains research gaps."""
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "report.md"
@@ -148,9 +140,7 @@ def test_export_synthesis_to_markdown_contains_gaps(
         assert "These are the identified gaps." in content
 
 
-def test_export_synthesis_to_markdown_contains_top_papers(
-    sample_scored_papers, sample_clusters
-):
+def test_export_synthesis_to_markdown_contains_top_papers(sample_scored_papers, sample_clusters):
     """Test that exported markdown contains top papers section."""
     with tempfile.TemporaryDirectory() as tmpdir:
         output_path = Path(tmpdir) / "report.md"

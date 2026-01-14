@@ -23,9 +23,7 @@ class Paper(BaseModel):
     paper_id: str = Field(..., description="arXiv ID, OpenAlex ID, or S2 paperId")
     title: str = Field(..., min_length=1, max_length=500, description="Paper title")
     abstract: str = Field(..., min_length=1, description="Paper abstract")
-    year: Optional[int] = Field(
-        None, ge=1900, le=2100, description="Publication year"
-    )
+    year: Optional[int] = Field(None, ge=1900, le=2100, description="Publication year")
     url: Optional[str] = Field(None, description="Paper URL")
     citations: Optional[int] = Field(None, ge=0, description="Citation count")
     source: Literal["arxiv", "openalex", "s2"] = Field(..., description="Data source")
@@ -58,18 +56,10 @@ class ScoredPaper(Paper):
         description="Unique ID for scored paper",
     )
     query: str = Field(..., description="Query used for scoring")
-    rel_score: float = Field(
-        ..., ge=0.0, le=1.0, description="Relevance score (cosine similarity)"
-    )
-    recency_score: float = Field(
-        ..., ge=0.0, le=1.0, description="Recency score (normalized year)"
-    )
-    cite_score: float = Field(
-        ..., ge=0.0, le=1.0, description="Citation score (log normalized)"
-    )
-    total_score: float = Field(
-        ..., ge=0.0, le=1.0, description="Weighted total score"
-    )
+    rel_score: float = Field(..., ge=0.0, le=1.0, description="Relevance score (cosine similarity)")
+    recency_score: float = Field(..., ge=0.0, le=1.0, description="Recency score (normalized year)")
+    cite_score: float = Field(..., ge=0.0, le=1.0, description="Citation score (log normalized)")
+    total_score: float = Field(..., ge=0.0, le=1.0, description="Weighted total score")
     weight_rel: float = Field(
         default=0.6, ge=0.0, le=1.0, description="Relevance weight (original)"
     )

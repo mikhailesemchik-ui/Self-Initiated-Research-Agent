@@ -124,7 +124,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ./Dockerfile.simple
+          file: ./Dockerfile
           push: false
           tags: research-agent:test
           cache-from: type=gha

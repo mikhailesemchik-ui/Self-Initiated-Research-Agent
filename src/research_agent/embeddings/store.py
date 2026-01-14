@@ -157,7 +157,7 @@ class ChromaVectorStore:
         )
 
         embeddings = {}
-        for paper_id, embedding in zip(result["ids"], result["embeddings"]):
+        for paper_id, embedding in zip(result["ids"], result["embeddings"], strict=False):
             if embedding:
                 embeddings[paper_id] = np.array(embedding)
 

@@ -1,6 +1,5 @@
 """Tests for session state management."""
 
-
 from research_agent.models.paper import Paper
 from research_agent.web.state import SessionState
 

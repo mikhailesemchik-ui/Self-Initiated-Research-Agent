@@ -82,7 +82,7 @@ def verify_citations(
 
     valid_citations = cited_ids & valid_paper_ids
     invalid_citations = cited_ids - valid_paper_ids
-    missing_citations = set()  # Could be populated based on rules
+    missing_citations: set[str] = set()  # Could be populated based on rules
 
     is_valid = len(invalid_citations) == 0
 

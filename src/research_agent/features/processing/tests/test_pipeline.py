@@ -4,16 +4,15 @@ Tests P0-1 (year filter), P0-2 (pipeline order), P0-3 (deduplication).
 """
 
 import pytest
-from datetime import datetime
 
 from ....models.paper import Paper
 from ..pipeline import (
-    normalize_title,
-    titles_are_similar,
-    extract_doi,
     deduplicate_papers,
+    extract_doi,
     filter_papers_by_year,
+    normalize_title,
     process_paper_pipeline,
+    titles_are_similar,
 )
 
 
@@ -158,7 +157,9 @@ class TestNormalizeTitle:
 
     def test_mixed_normalization(self):
         """Test combined normalization."""
-        assert normalize_title("  Deep Learning: A (2024) Survey!  ") == "deep learning a 2024 survey"
+        assert (
+            normalize_title("  Deep Learning: A (2024) Survey!  ") == "deep learning a 2024 survey"
+        )
 
 
 class TestTitlesAreSimilar:

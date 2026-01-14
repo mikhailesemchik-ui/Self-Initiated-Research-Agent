@@ -277,9 +277,7 @@ class TestGenerateClusterLabelTfidf:
         assert isinstance(label, str)
         assert len(label) > 0
 
-    def test_tfidf_identifies_distinctive_terms(
-        self, ml_cluster_papers, physics_cluster_papers
-    ):
+    def test_tfidf_identifies_distinctive_terms(self, ml_cluster_papers, physics_cluster_papers):
         """Test that TF-IDF identifies terms distinctive to the cluster."""
         all_papers = ml_cluster_papers + physics_cluster_papers
 
@@ -295,9 +293,7 @@ class TestGenerateClusterLabelTfidf:
     def test_tfidf_respects_max_label_words(self, ml_cluster_papers, physics_cluster_papers):
         """Test that TF-IDF respects max_label_words parameter."""
         all_papers = ml_cluster_papers + physics_cluster_papers
-        label = generate_cluster_label_tfidf(
-            ml_cluster_papers, all_papers, max_label_words=2
-        )
+        label = generate_cluster_label_tfidf(ml_cluster_papers, all_papers, max_label_words=2)
 
         # Should have at most 2 terms (may be n-grams with spaces)
         terms = label.split()

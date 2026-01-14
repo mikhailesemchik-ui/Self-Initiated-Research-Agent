@@ -14,9 +14,7 @@ from ..pdf_exporter import export_synthesis_to_pdf, export_to_pdf
 @pytest.fixture
 def sample_markdown_file():
     """Create a temporary markdown file."""
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".md", delete=False, encoding="utf-8"
-    ) as f:
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False, encoding="utf-8") as f:
         f.write("# Test Report\n\nThis is a test.")
         return f.name
 
@@ -101,9 +99,7 @@ def test_export_to_pdf_raises_error_for_missing_markdown():
 
 
 @patch("research_agent.features.export.pdf_exporter.MarkdownPdf")
-def test_export_to_pdf_raises_error_on_conversion_failure(
-    mock_pdf_class, sample_markdown_file
-):
+def test_export_to_pdf_raises_error_on_conversion_failure(mock_pdf_class, sample_markdown_file):
     """Test that export_to_pdf raises error on conversion failure."""
     mock_pdf_instance = MagicMock()
     mock_pdf_instance.save.side_effect = Exception("PDF generation failed")

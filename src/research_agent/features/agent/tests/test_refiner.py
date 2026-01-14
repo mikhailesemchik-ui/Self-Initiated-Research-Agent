@@ -4,8 +4,6 @@ Comprehensive tests for query refinement based on user answers.
 Tests verify that queries and filters are correctly refined.
 """
 
-import pytest
-
 from ..refiner import refine_query
 
 

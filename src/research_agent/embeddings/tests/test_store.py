@@ -3,12 +3,12 @@
 Tests P2-14: Index bloat prevention with prune and clear functionality.
 """
 
-import tempfile
 import shutil
-import pytest
-from unittest.mock import patch, MagicMock
+import tempfile
+from unittest.mock import MagicMock, patch
 
 import numpy as np
+import pytest
 
 from ..store import ChromaVectorStore
 
@@ -37,9 +37,7 @@ class TestP214IndexBloatPrevention:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_prune_if_needed_under_limit(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_prune_if_needed_under_limit(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test P2-14: prune_if_needed does nothing when under limit."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()
@@ -65,9 +63,7 @@ class TestP214IndexBloatPrevention:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_prune_if_needed_over_limit(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_prune_if_needed_over_limit(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test P2-14: prune_if_needed removes old embeddings when over limit."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()
@@ -92,9 +88,7 @@ class TestP214IndexBloatPrevention:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_clear_removes_all_embeddings(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_clear_removes_all_embeddings(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test P2-14: clear() removes all embeddings."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()
@@ -119,9 +113,7 @@ class TestP214IndexBloatPrevention:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_add_papers_auto_prunes(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_add_papers_auto_prunes(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test P2-14: add_papers automatically prunes when exceeding limit."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()
@@ -151,9 +143,7 @@ class TestP214IndexBloatPrevention:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_count_returns_correct_value(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_count_returns_correct_value(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test that count() returns correct number of embeddings."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()
@@ -173,9 +163,7 @@ class TestP214IndexBloatPrevention:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_delete_papers_reduces_count(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_delete_papers_reduces_count(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test that delete_papers reduces count correctly."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()
@@ -201,9 +189,7 @@ class TestVectorStoreOperations:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_exists_returns_correct_value(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_exists_returns_correct_value(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test exists() returns correct boolean."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()
@@ -223,9 +209,7 @@ class TestVectorStoreOperations:
 
     @patch("research_agent.embeddings.store.get_settings")
     @patch("research_agent.embeddings.store.get_encoder")
-    def test_get_embedding_returns_array(
-        self, mock_get_encoder, mock_get_settings, mock_settings
-    ):
+    def test_get_embedding_returns_array(self, mock_get_encoder, mock_get_settings, mock_settings):
         """Test get_embedding returns numpy array."""
         mock_get_settings.return_value = mock_settings
         mock_encoder = MagicMock()

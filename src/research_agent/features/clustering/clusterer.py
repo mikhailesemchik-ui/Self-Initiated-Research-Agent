@@ -50,9 +50,7 @@ def auto_select_k(
     min_k = max(min_k, 2)
 
     if n_samples < min_k:
-        raise ValueError(
-            f"Need at least {min_k} samples for clustering, got {n_samples}"
-        )
+        raise ValueError(f"Need at least {min_k} samples for clustering, got {n_samples}")
 
     # Limit max_k to sqrt(n_samples) as heuristic, but be less aggressive
     # Use 2*sqrt(n) to allow more clusters for larger datasets
@@ -63,10 +61,7 @@ def auto_select_k(
 
     # Enforce that max_k_limit >= min_k
     if max_k_limit < min_k:
-        logger.warning(
-            f"max_k_limit ({max_k_limit}) < min_k ({min_k}), "
-            f"using min_k={min_k}"
-        )
+        logger.warning(f"max_k_limit ({max_k_limit}) < min_k ({min_k}), using min_k={min_k}")
         max_k_limit = min_k
 
     best_k = min_k
@@ -98,8 +93,7 @@ def auto_select_k(
     # Fallback: if all silhouette scores failed or were negative, use min_k
     if best_score < 0:
         logger.warning(
-            f"All silhouette scores were negative or failed, "
-            f"falling back to min_k={min_k}"
+            f"All silhouette scores were negative or failed, falling back to min_k={min_k}"
         )
         best_k = min_k
 
@@ -161,9 +155,7 @@ class PaperClusterer:
             >>> print(len(clusters))  # Number of auto-detected clusters
         """
         if len(paper_ids) < min_k:
-            raise ValueError(
-                f"Need at least {min_k} papers for clustering, got {len(paper_ids)}"
-            )
+            raise ValueError(f"Need at least {min_k} papers for clustering, got {len(paper_ids)}")
 
         logger.info(f"Clustering {len(paper_ids)} papers")
 
@@ -185,8 +177,7 @@ class PaperClusterer:
 
         if len(embeddings_list) < min_k:
             raise ValueError(
-                f"Need at least {min_k} papers with embeddings, "
-                f"got {len(embeddings_list)}"
+                f"Need at least {min_k} papers with embeddings, got {len(embeddings_list)}"
             )
 
         embeddings = np.array(embeddings_list)
@@ -205,8 +196,8 @@ class PaperClusterer:
         logger.info(f"Clustered into {k} groups")
 
         # Group papers by cluster
-        clusters_dict = {}
-        for paper_id, label in zip(valid_paper_ids, labels):
+        clusters_dict: dict[int, list[str]] = {}
+        for paper_id, label in zip(valid_paper_ids, labels, strict=False):
             label_int = int(label)
             if label_int not in clusters_dict:
                 clusters_dict[label_int] = []
@@ -231,9 +222,7 @@ class PaperClusterer:
 
             # Generate label using TF-IDF (falls back to frequency if needed)
             if len(all_papers_metadata) >= 2:
-                label = generate_cluster_label_tfidf(
-                    papers_in_cluster, all_papers_metadata
-                )
+                label = generate_cluster_label_tfidf(papers_in_cluster, all_papers_metadata)
             else:
                 label = generate_cluster_label(papers_in_cluster)
 
@@ -250,10 +239,7 @@ class PaperClusterer:
         # P1-1 fix: Sort clusters by label for deterministic output ordering
         clusters.sort(key=lambda c: c.label)
 
-        logger.info(
-            f"Created {len(clusters)} clusters: "
-            f"{[c.label for c in clusters]}"
-        )
+        logger.info(f"Created {len(clusters)} clusters: {[c.label for c in clusters]}")
 
         return clusters
 

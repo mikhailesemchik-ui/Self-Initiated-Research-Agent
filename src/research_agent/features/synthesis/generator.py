@@ -1,12 +1,11 @@
 """Generate markdown synthesis from papers without hallucination."""
 
 import logging
-from collections import Counter
-from typing import List, Optional
+from typing import List
 
 from ...models.cluster import TopicCluster
 from ...models.paper import ScoredPaper
-from .paper_cards import PaperCard, create_paper_cards, extract_abstract_summary
+from .paper_cards import create_paper_cards
 
 logger = logging.getLogger(__name__)
 
@@ -180,8 +179,9 @@ def extract_themes(papers: List[ScoredPaper], top_n: int = 5) -> List[str]:
             single_features = single_vectorizer.get_feature_names_out()
             single_scores = single_tfidf.toarray()[0]
 
-            single_terms = [(single_features[i], single_scores[i])
-                           for i in range(len(single_scores))]
+            single_terms = [
+                (single_features[i], single_scores[i]) for i in range(len(single_scores))
+            ]
             single_terms.sort(key=lambda x: x[1], reverse=True)
 
             for term, score in single_terms:

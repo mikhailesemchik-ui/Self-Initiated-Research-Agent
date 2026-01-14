@@ -49,9 +49,7 @@ class RankRequest(BaseModel):
     """Request model for /api/rank endpoint."""
 
     query: str = Field(..., min_length=1, description="Query for relevance scoring")
-    paper_ids: List[str] = Field(
-        ..., min_length=1, description="Paper IDs to rank"
-    )
+    paper_ids: List[str] = Field(..., min_length=1, description="Paper IDs to rank")
     weights: RankingWeights = Field(
         default_factory=RankingWeights,
         description="Ranking weights",
@@ -62,9 +60,7 @@ class RankRequest(BaseModel):
 class ClusterRequest(BaseModel):
     """Request model for /api/cluster endpoint."""
 
-    paper_ids: List[str] = Field(
-        ..., min_length=3, description="Paper IDs to cluster (min 3)"
-    )
+    paper_ids: List[str] = Field(..., min_length=3, description="Paper IDs to cluster (min 3)")
     n: Optional[int] = Field(
         None, ge=2, le=20, description="Number of clusters (auto-detect if None)"
     )
@@ -74,9 +70,7 @@ class ReportRequest(BaseModel):
     """Request model for /api/report endpoint."""
 
     query: str = Field(..., min_length=1, description="Research query")
-    paper_ids: List[str] = Field(
-        ..., min_length=1, description="Papers to include in report"
-    )
+    paper_ids: List[str] = Field(..., min_length=1, description="Papers to include in report")
     weights: RankingWeights = Field(
         default_factory=RankingWeights,
         description="Ranking weights used",
@@ -94,9 +88,7 @@ class SearchResponse(BaseModel):
 class RankResponse(BaseModel):
     """Response model for /api/rank endpoint."""
 
-    scored_papers: List[dict] = Field(
-        default_factory=list, description="Scored and ranked papers"
-    )
+    scored_papers: List[dict] = Field(default_factory=list, description="Scored and ranked papers")
     count: int = Field(default=0, description="Total papers ranked")
 
 

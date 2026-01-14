@@ -1,13 +1,11 @@
 """Tests for OpenAlex API client."""
 
-import pytest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import patch
 
 from research_agent.external.openalex_client import (
     OpenAlexClient,
     get_openalex_client,
 )
-from research_agent.models.paper import Paper
 
 
 class TestOpenAlexClient:
