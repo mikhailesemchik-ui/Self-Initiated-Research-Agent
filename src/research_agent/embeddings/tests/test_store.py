@@ -29,6 +29,7 @@ def mock_settings(temp_chroma_path):
 
     mock = MagicMock()
     mock.chroma_path = Path(temp_chroma_path)
+    mock.max_embeddings = 1000
     return mock
 
 

@@ -39,16 +39,20 @@ App available at `http://localhost:8000`
 
 ```
 src/research_agent/
-├── api/                 # FastAPI routes
-├── external/            # arXiv, Semantic Scholar clients
+├── api/                 # FastAPI routes and error handlers
+├── external/            # arXiv, Semantic Scholar, OpenAlex clients
 ├── features/
 │   ├── agent/          # Query refinement
 │   ├── clustering/     # K-means clustering
 │   ├── export/         # MD, CSV, PDF export
+│   ├── processing/     # Text sanitization pipeline
 │   ├── ranking/        # Paper scoring
-│   └── synthesis/      # Report generation
+│   ├── relevance/      # Relevance gating
+│   ├── synthesis/      # Report generation
+│   └── ui/             # Gradio UI modules (deprecated)
 ├── embeddings/         # Vector store (Chroma)
 ├── models/             # Pydantic models
+├── web/                # HTMX web interface
 └── main.py             # Application entry
 ```
 
@@ -76,7 +80,7 @@ make format     # Format code
 
 - **Backend**: FastAPI, Pydantic v2
 - **ML**: SentenceTransformers, scikit-learn, Chroma
-- **Testing**: pytest (179 tests, 69% coverage), Playwright
+- **Testing**: pytest (500 tests, 79% coverage), Playwright E2E
 - **Tools**: UV, Ruff, MyPy, Docker
 
 ## Key Algorithms

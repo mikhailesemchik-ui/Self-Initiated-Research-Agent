@@ -1,8 +1,11 @@
-"""Pydantic models for API requests."""
+"""Pydantic models for API requests and responses."""
 
 from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
+
+from .cluster import TopicCluster
+from .paper import Paper, ScoredPaper
 
 
 class SearchRequest(BaseModel):
@@ -61,6 +64,7 @@ class ClusterRequest(BaseModel):
     """Request model for /api/cluster endpoint."""
 
     paper_ids: List[str] = Field(..., min_length=3, description="Paper IDs to cluster (min 3)")
+    query: str = Field(..., min_length=1, description="Query for cluster labeling")
     n: Optional[int] = Field(
         None, ge=2, le=20, description="Number of clusters (auto-detect if None)"
     )
@@ -80,20 +84,25 @@ class ReportRequest(BaseModel):
 class SearchResponse(BaseModel):
     """Response model for /api/search endpoint."""
 
-    papers: List[dict] = Field(default_factory=list, description="Found papers")
-    count: int = Field(default=0, description="Total papers found")
+    papers: List[Paper] = Field(default_factory=list, description="Found papers")
+    count: int = Field(default=0, ge=0, description="Total papers found")
     query: str = Field(..., description="Search query used")
+    sources: List[str] = Field(default_factory=list, description="Sources searched")
 
 
 class RankResponse(BaseModel):
     """Response model for /api/rank endpoint."""
 
-    scored_papers: List[dict] = Field(default_factory=list, description="Scored and ranked papers")
-    count: int = Field(default=0, description="Total papers ranked")
+    scored_papers: List[ScoredPaper] = Field(
+        default_factory=list, description="Scored and ranked papers"
+    )
+    count: int = Field(default=0, ge=0, description="Total papers ranked")
+    weights_used: Optional[dict] = Field(default=None, description="Ranking weights used")
 
 
 class ClusterResponse(BaseModel):
     """Response model for /api/cluster endpoint."""
 
-    clusters: List[dict] = Field(default_factory=list, description="Topic clusters")
-    count: int = Field(default=0, description="Number of clusters")
+    clusters: List[TopicCluster] = Field(default_factory=list, description="Topic clusters")
+    count: int = Field(default=0, ge=0, description="Number of clusters")
+    method: str = Field(default="kmeans", description="Clustering method used")

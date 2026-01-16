@@ -103,7 +103,12 @@ async def search_papers(request: SearchRequest) -> SearchResponse:
             # Continue without embeddings
 
         logger.info(f"Search complete: {len(papers)} papers found")
-        return SearchResponse(papers=papers, count=len(papers))
+        return SearchResponse(
+            papers=papers,
+            count=len(papers),
+            query=request.query,
+            sources=["arxiv", "s2"],
+        )
 
     except HTTPException:
         raise
@@ -177,7 +182,15 @@ async def rank_papers(request: RankRequest) -> RankResponse:
         top_papers = scored_papers[: request.k]
 
         logger.info(f"Ranked {len(scored_papers)} papers, returning top {len(top_papers)}")
-        return RankResponse(papers=top_papers, count=len(top_papers))
+        return RankResponse(
+            scored_papers=top_papers,
+            count=len(top_papers),
+            weights_used={
+                "rel": request.weights.rel,
+                "recency": request.weights.recency,
+                "cite": request.weights.cite,
+            },
+        )
 
     except HTTPException:
         raise

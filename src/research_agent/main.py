@@ -33,10 +33,10 @@ app = FastAPI(
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, restrict this
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 # Add session middleware for web frontend
@@ -44,7 +44,7 @@ app.add_middleware(
 app.add_middleware(
     SessionMiddleware,
     store=InMemoryStore(),
-    cookie_https_only=False,  # Set to True in production with HTTPS
+    cookie_https_only=settings.cookie_secure,
     cookie_name="research_session",
     lifetime=86400,  # 24 hours
 )

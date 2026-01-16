@@ -15,6 +15,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pre-commit hooks for code quality
 - Contributing guidelines and templates
 
+### Changed
+- Refactored `app.py` from 1906 lines to ~675 lines with modular feature components
+- Split Gradio UI logic into `features/ui/` modules (base, presets, settings, validation, steps)
+- Fixed response models to use proper Pydantic types instead of `List[dict]`
+- Made CORS origins and cookie security settings environment-configurable
+- Made max_embeddings configurable via environment variable
+
+### Improved
+- Test suite expanded from 179 to 500 tests
+- Code coverage increased from 69% to 79%
+- Added comprehensive API integration tests
+- Added request/response model validation tests
+- Added configuration tests
+
+### Fixed
+- SearchResponse now includes required `query` field
+- RankResponse uses `scored_papers` instead of generic `papers`
+- ClusterRequest now includes required `query` field for labeling
+
 ## [0.1.0] - 2024-01-13
 
 ### Added
@@ -28,8 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vector search using sentence embeddings (Chroma)
 - FastAPI REST API
 - HTMX + Tailwind web frontend
-- Gradio UI (legacy)
-- Comprehensive test suite (179 tests, 69% coverage)
+- Gradio UI (legacy, deprecated)
+- Comprehensive test suite
 - E2E tests with Playwright
 
 ### Technical

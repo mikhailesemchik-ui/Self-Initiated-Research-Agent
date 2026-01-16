@@ -2,7 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -73,6 +73,36 @@ class Settings(BaseSettings):
         ge=1,
         le=65535,
     )
+
+    # Security
+    cors_origins: List[str] = Field(
+        default=["http://localhost:3000", "http://localhost:8000"],
+        description="Allowed CORS origins",
+    )
+    cookie_secure: bool = Field(
+        default=False,
+        description="Set to True in production for HTTPS-only cookies",
+    )
+    debug: bool = Field(
+        default=True,
+        description="Debug mode - set to False in production",
+    )
+
+    # Embeddings Store
+    max_embeddings: int = Field(
+        default=1000,
+        ge=100,
+        le=100000,
+        description="Maximum embeddings to store before pruning",
+    )
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v):
+        """Parse comma-separated CORS origins string."""
+        if isinstance(v, str):
+            return [origin.strip() for origin in v.split(",") if origin.strip()]
+        return v
 
     @field_validator("log_level")
     @classmethod

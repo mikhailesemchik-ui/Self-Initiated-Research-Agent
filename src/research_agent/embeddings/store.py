@@ -111,7 +111,8 @@ class ChromaVectorStore:
         )
 
         # P2-14 fix: Prune if exceeding limit
-        self.prune_if_needed(max_embeddings=1000)
+        settings_config = get_settings()
+        self.prune_if_needed(max_embeddings=settings_config.max_embeddings)
 
     def get_embedding(self, paper_id: str) -> Optional[np.ndarray]:
         """
@@ -244,19 +245,22 @@ class ChromaVectorStore:
         """
         return self.collection.count()
 
-    def prune_if_needed(self, max_embeddings: int = 1000) -> None:
+    def prune_if_needed(self, max_embeddings: Optional[int] = None) -> None:
         """
         Prune oldest embeddings if count exceeds limit.
 
         P2-14 fix: Prevent unbounded growth of vector store.
 
         Args:
-            max_embeddings: Maximum number of embeddings to keep
+            max_embeddings: Maximum number of embeddings to keep (uses config default if None)
 
         Example:
             >>> store = ChromaVectorStore()
-            >>> store.prune_if_needed(max_embeddings=1000)
+            >>> store.prune_if_needed()  # Uses configured max_embeddings
         """
+        if max_embeddings is None:
+            settings_config = get_settings()
+            max_embeddings = settings_config.max_embeddings
         current_count = self.count()
         if current_count <= max_embeddings:
             return

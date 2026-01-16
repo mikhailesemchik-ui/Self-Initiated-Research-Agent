@@ -4,20 +4,24 @@ from unittest.mock import Mock
 
 import pytest
 
-from research_agent.app import (
+from research_agent.features.ui.base import (
+    get_step_status,
+    update_progress_indicator,
+    validate_step,
+    wizard_state,
+)
+from research_agent.features.ui.presets import (
     apply_ranking_preset,
     compare_runs,
     display_run_history,
     get_run_choices,
-    get_step_status,
-    load_current_settings,
     load_search_preset,
     save_run_to_history,
     save_search_preset,
+)
+from research_agent.features.ui.settings import (
+    load_current_settings,
     save_settings,
-    update_progress_indicator,
-    validate_step,
-    wizard_state,
 )
 
 
