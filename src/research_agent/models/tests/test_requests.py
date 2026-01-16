@@ -72,6 +72,8 @@ class TestSearchResponse:
             title="Test Paper",
             abstract="Test abstract for the paper",
             year=2024,
+            url="https://example.com/paper",
+            citations=0,
             source="arxiv",
         )
 
@@ -117,6 +119,8 @@ class TestRankResponse:
             title="Test Paper",
             abstract="Test abstract for the paper",
             year=2024,
+            url="https://example.com/paper",
+            citations=0,
             source="arxiv",
             query="test query",
             rel_score=0.9,
