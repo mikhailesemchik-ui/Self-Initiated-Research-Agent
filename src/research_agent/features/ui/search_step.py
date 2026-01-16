@@ -2,7 +2,7 @@
 
 import logging
 from datetime import datetime
-from typing import Dict, Tuple
+from typing import Any, Tuple
 
 import gradio as gr
 import pandas as pd
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 async def search_papers_wizard(
     query: str, year_min: int, year_max: int, limit: int
-) -> Tuple[str, pd.DataFrame, Dict, Dict, Dict, str]:
+) -> Tuple[str, pd.DataFrame, dict[str, Any], dict[str, Any], dict[str, Any], str]:
     """Search for papers and update wizard state.
 
     Pipeline: Fetch → Normalize → Dedup → Filter (year) → Limit
@@ -201,7 +201,7 @@ async def search_papers_wizard(
         vector_store = get_vector_store()
         metadatas = []
         for p in papers:
-            metadata = {
+            metadata: dict[str, Any] = {
                 "title": p.title,
                 "abstract": p.abstract,
                 "source": p.source,
