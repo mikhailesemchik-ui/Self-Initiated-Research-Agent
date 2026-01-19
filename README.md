@@ -1,90 +1,145 @@
 # Research Agent
 
-[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![CI](https://github.com/mikhailesemchik-ui/Self-Initiated-Research-Agent/actions/workflows/ci.yml/badge.svg)](https://github.com/mikhailesemchik-ui/Self-Initiated-Research-Agent/actions/workflows/ci.yml)
+A research discovery tool that aggregates papers from arXiv, OpenAlex, and Semantic Scholar, then ranks and clusters them to help you find relevant research faster.
 
-**Discover, rank, cluster, and synthesize research papers from multiple academic sources.**
+---
 
-Research Agent aggregates papers from arXiv, OpenAlex, and Semantic Scholar, then applies ML-based ranking and clustering to help you find the most relevant research faster.
-
-## Key Features
-
-- **Multi-source aggregation** - Fetch papers from arXiv, OpenAlex, and Semantic Scholar with automatic deduplication
-- **Configurable ranking** - Score papers by relevance, recency, and citations with adjustable weights
-- **Topic clustering** - Group papers by theme using k-means with automatic cluster detection
-- **Research synthesis** - Generate keyword summaries and identify research gaps
-- **Interactive refinement** - Clarifying questions to narrow down your search
-- **Export options** - Download results as Markdown, CSV, or PDF
-
-## Demo
-
-The web interface runs locally at `http://localhost:8000`
-
-**Search & Discovery**
-![Search results showing papers from arXiv and OpenAlex](assets/screenshots/search.png)
-
-**Rank & Cluster**
-![Ranked papers with relevance scores and clustering](assets/screenshots/rank.png)
-
-![Identified topic clusters](assets/screenshots/cluster.png)
-
-## Quick Start
-
-### Option 1: Docker (Recommended)
+## 🚀 Local Quickstart (Docker)
 
 ```bash
-docker compose up -d
+docker compose up --build
 ```
 
-Open [http://localhost:8000](http://localhost:8000)
+- **Web UI**: [http://localhost:8000](http://localhost:8000)
+- **API Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-### Option 2: Local Development
+> No live demo is currently maintained. Run locally with Docker.
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td><img src="assets/screenshots/search.png" alt="Search" width="480"/></td>
+    <td><img src="assets/screenshots/rank-config.png" alt="Ranking Configuration" width="480"/></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Search papers from multiple academic sources</em></td>
+    <td align="center"><em>Configure ranking weights (relevance, recency, citations)</em></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/rank.png" alt="Ranked Papers" width="480"/></td>
+    <td><img src="assets/screenshots/cluster.png" alt="Topic Clusters" width="480"/></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Ranked papers with normalized scores</em></td>
+    <td align="center"><em>Auto-detected topic clusters</em></td>
+  </tr>
+</table>
+
+---
+
+## ✨ Features
+
+- **Multi-Source Search** — Aggregate papers from arXiv, OpenAlex, and Semantic Scholar with automatic deduplication
+- **Configurable Ranking** — Score papers by relevance, recency, and citations with adjustable weights
+- **Topic Clustering** — Group papers using k-means with automatic cluster detection via silhouette score
+- **Research Synthesis** — Generate keyword summaries and identify research gaps
+- **Query Refinement** — Interactive clarifying questions to narrow down searches
+- **Export Options** — Download results as Markdown, CSV, or PDF
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+|-------|-------------|
+| **Backend** | FastAPI, Pydantic v2, HTMX |
+| **ML** | SentenceTransformers, scikit-learn, ChromaDB |
+| **Testing** | pytest (~500 tests, 79% coverage), Playwright E2E |
+| **Tooling** | UV, Ruff, MyPy, Docker |
+
+---
+
+<details>
+<summary>📁 Project Structure</summary>
+
+```
+src/research_agent/
+├── api/                 # FastAPI routes and error handlers
+├── external/            # arXiv, Semantic Scholar, OpenAlex clients
+├── features/
+│   ├── clustering/      # K-means topic clustering
+│   ├── ranking/         # Paper scoring algorithms
+│   ├── synthesis/       # Report generation
+│   └── agent/           # Query refinement
+├── embeddings/          # Vector store (ChromaDB)
+├── models/              # Pydantic schemas
+├── web/                 # HTMX web interface
+└── main.py              # Application entry point
+```
+
+</details>
+
+<details>
+<summary>🔧 Manual Setup (without Docker)</summary>
+
+**Prerequisites:** Python 3.11+, [UV](https://github.com/astral-sh/uv)
 
 ```bash
 # Install dependencies
 uv sync
 
-# Run the server
+# Run development server
 uv run uvicorn research_agent.main:app --reload --port 8000
 ```
 
-**URLs:**
-- Web UI: [http://localhost:8000](http://localhost:8000)
-- API Docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+Or use Make:
 
-## Configuration
+```bash
+make install
+make dev
+```
 
-Copy `.env.example` to `.env` and customize as needed:
+</details>
+
+<details>
+<summary>🔐 Environment Variables</summary>
+
+Copy `.env.example` to `.env`:
+
+```bash
+cp .env.example .env
+```
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `EMBEDDINGS_MODEL` | `BAAI/bge-small-en-v1.5` | Sentence embedding model |
-| `S2_API_KEY` | (empty) | Semantic Scholar API key (optional, for higher rate limits) |
+| `S2_API_KEY` | *(empty)* | Semantic Scholar API key (optional, for higher rate limits) |
 | `DATABASE_PATH` | `data/research_agent.db` | SQLite database location |
 | `CHROMA_PATH` | `data/chroma` | Vector store location |
 | `LOG_LEVEL` | `INFO` | Logging verbosity |
 
-arXiv and OpenAlex APIs require no authentication.
+> **Note:** arXiv and OpenAlex APIs require no authentication.
 
-## Architecture
+</details>
 
-```
-src/research_agent/
-├── api/                 # FastAPI routes
-├── external/            # arXiv, Semantic Scholar, OpenAlex clients
-├── features/
-│   ├── clustering/      # K-means topic clustering
-│   ├── ranking/         # Paper scoring
-│   ├── synthesis/       # Report generation
-│   └── agent/           # Query refinement
-├── embeddings/          # Vector store (Chroma)
-├── models/              # Pydantic schemas
-├── web/                 # HTMX web interface
-└── main.py
+<details>
+<summary>🧪 Testing</summary>
+
+```bash
+make test           # Run all tests
+make test-cov       # Run with HTML coverage report
+make lint           # Check code style (Ruff)
+make format         # Format code
+make typecheck      # Run MyPy
 ```
 
-## API
+</details>
+
+<details>
+<summary>📝 API Endpoints</summary>
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
@@ -94,26 +149,24 @@ src/research_agent/
 | `/api/report` | POST | Generate synthesis report |
 | `/api/health` | GET | Health check |
 
-Full API documentation: [http://localhost:8000/docs](http://localhost:8000/docs)
+Full API documentation available at [http://localhost:8000/docs](http://localhost:8000/docs)
 
-## Development
+</details>
 
-```bash
-make test       # Run tests (~500 tests, 79% coverage)
-make lint       # Check code style (Ruff)
-make format     # Format code
-make typecheck  # Run MyPy
-```
+<details>
+<summary>🔍 Troubleshooting</summary>
 
-**Tech Stack:** FastAPI, Pydantic v2, SentenceTransformers, scikit-learn, ChromaDB, pytest, Playwright
+| Issue | Solution |
+|-------|----------|
+| Citation counts show 0 | arXiv doesn't provide citation data; use Semantic Scholar or OpenAlex |
+| Semantic Scholar rate limited | Add `S2_API_KEY` to `.env` for higher limits |
+| Slow first search | Embedding model downloads on first run (~100MB) |
+| Docker build fails | Ensure Docker has sufficient memory (4GB+ recommended) |
 
-## Notes
+</details>
 
-- **Citation counts** may show as 0 for arXiv papers (arXiv doesn't provide citation data)
-- **Semantic Scholar** has rate limits without an API key; results may be limited
-- **Ranking scores** are heuristic-based, combining semantic similarity with metadata
-- **Clustering** uses silhouette score to auto-detect the optimal number of clusters
+---
 
-## License
+## 📄 License
 
 MIT
