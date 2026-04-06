@@ -23,6 +23,6 @@
   },
   "homepage": "https://github.com/mikhailesemchik-ui/Self-Initiated-Research-Agent#readme",
   "devDependencies": {
-    "@playwright/test": "^1.57.0"
+    "@playwright/test": "^1.59.1"
   }
 }
